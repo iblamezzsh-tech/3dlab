@@ -102,7 +102,7 @@ test('rotation follows shortest path and scale stays bounded',()=>{
   assert.ok(Math.abs(angleDelta(-Math.PI+.01,Math.PI-.01)-.02)<1e-8);assert.equal(pinchScale(1,100,.1),3.5);assert.equal(pinchScale(1,0,.1),.25);assert.ok(perspectiveHeight(42,5)>0);
 });
 
-import {resolveGestureTarget,cycleTarget} from '../core/hologram.mjs';
+import {resolveGestureTarget,cycleTarget,createHologram} from '../core/hologram.mjs';
 test('hologram remote target does not require a raycast or overlap',()=>{
  const a={id:1},b={id:2};
  assert.equal(resolveGestureTarget({remote:true,selected:a,hit:null}),a);
@@ -130,4 +130,15 @@ test('adaptive hand dropout grace increases with inference latency and remains b
 test('worker resolution downshifts under sustained latency and recovers with hysteresis',()=>{
  const q=new VisionResolution();for(let i=0;i<25;i++)q.observe(95);assert.equal(q.width,384);
  for(let i=0;i<200;i++)q.observe(15);assert.equal(q.width,640);
+});
+
+test('hologram displays opaque built-in surface and restores original Field state',()=>{
+  class Mat{constructor(options){Object.assign(this,options);this.visible=true;this.disposed=false}dispose(){this.disposed=true}}
+  class Mesh{constructor(geometry,material){this.geometry=geometry;this.material=material}}
+  const original={visible:true,color:123},edge={visible:true},children=[];
+  const mesh={geometry:{},material:original,add:o=>children.push(o),remove:o=>children.splice(children.indexOf(o),1)};
+  const o={mesh,edge},projection=createHologram({MeshPhongMaterial:Mat,Mesh});
+  projection.sync([o],mesh,true,0,false);assert.equal(children.length,1);assert.equal(children[0].material.visible,true);assert.equal(children[0].geometry,mesh.geometry);assert.equal(original.visible,false);assert.equal(edge.visible,false);
+  projection.sync([o],mesh,true,20,true);assert.equal(children.length,1);assert.equal(children[0].material.visible,true);
+  projection.sync([o],mesh,false,40);assert.equal(children.length,0);assert.equal(original.visible,true);assert.equal(original.color,123);assert.equal(edge.visible,true);projection.dispose();
 });

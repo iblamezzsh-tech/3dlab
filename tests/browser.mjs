@@ -23,7 +23,18 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{},{timeout:45000});
   assert.equal(await page.locator('#renderError').isVisible(),false);
   assert.equal(await page.locator('#stage canvas').count(),1);
-  console.log('QA: holographic experience switch');await page.locator('#experienceHolo').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),true);assert.equal(await page.locator('#holoPanel').isVisible(),true);assert.equal(await page.locator('.experiment-panel').isVisible(),false);assert.equal(await page.locator('.dock').isVisible(),false);assert.equal(await page.locator('#gestureTools').isVisible(),false);const free=await page.locator('#stage').boundingBox();assert.ok(free.width>=1275&&free.height>=745,'hologram canvas should fill at least 93% of desktop height');await page.locator('#holoMenu').click();assert.equal(await page.locator('#gestureTools').isVisible(),true);await page.locator('#holoMenu').click();assert.equal(await page.locator('#gestureTools').isVisible(),false);await page.locator('#experienceField').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),false);await page.locator('#focus').click();await page.locator('[data-shape="cube"]').click();
+  console.log('QA: holographic experience switch');await page.locator('#experienceHolo').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),true);assert.equal(await page.locator('#holoPanel').isVisible(),true);
+  // Verify pixels, not only DOM visibility: a failed shader previously left an empty canvas.
+  await page.waitForTimeout(850);
+  const projectionPng=await page.locator('#stage canvas').last().screenshot();
+  const visiblePixels=await page.evaluate(async base64=>{
+    const img=new Image();img.src='data:image/png;base64,'+base64;await img.decode();
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;let n=0;
+    for(let i=0;i<data.length;i+=4)if(data[i+3]>100&&data[i+1]>100&&data[i+2]>140&&data[i+2]>data[i]+30)n++;
+    return n;
+  },projectionPng.toString('base64'));
+  assert.ok(visiblePixels>500,'Hologram must contain visible blue surface pixels, got '+visiblePixels);
+assert.equal(await page.locator('.experiment-panel').isVisible(),false);assert.equal(await page.locator('.dock').isVisible(),false);assert.equal(await page.locator('#gestureTools').isVisible(),false);const free=await page.locator('#stage').boundingBox();assert.ok(free.width>=1275&&free.height>=745,'hologram canvas should fill at least 93% of desktop height');await page.locator('#holoMenu').click();assert.equal(await page.locator('#gestureTools').isVisible(),true);await page.locator('#holoMenu').click();assert.equal(await page.locator('#gestureTools').isVisible(),false);await page.locator('#experienceField').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),false);await page.locator('#focus').click();await page.locator('[data-shape="cube"]').click();
   assert.match(await page.locator('#objectCount').textContent(),/^2 /);
   await page.locator('#experienceHolo').click();const prior=await page.locator('#holoSelection').textContent();await page.locator('#holoNext').click();assert.notEqual(await page.locator('#holoSelection').textContent(),prior);await page.locator('#experienceField').click();
   await page.locator('#undo').click();assert.match(await page.locator('#objectCount').textContent(),/^1 /);

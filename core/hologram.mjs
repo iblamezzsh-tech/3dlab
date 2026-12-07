@@ -7,33 +7,29 @@ export function cycleTarget(objects,selected,direction=1){
   const i=objects.indexOf(selected),step=direction<0?-1:1;
   return objects[(i<0?0:(i+step+objects.length)%objects.length)];
 }
+/** Built-in opaque materials avoid custom GLSL compilation failures and additive overdraw.
+ * Original materials remain untouched for project editing and Field mode.
+ */
 export function createHologram(THREE){
   const records=new Map();
-  const shader=new THREE.ShaderMaterial({
-    uniforms:{time:{value:0},selected:{value:0},active:{value:0}},
-    vertexShader:`varying vec3 vNormal;varying vec3 vView;varying vec3 vPos;
-      void main(){vec4 p=modelViewMatrix*vec4(position,1.);vNormal=normalize(normalMatrix*normal);vView=normalize(-p.xyz);vPos=position;gl_Position=projectionMatrix*p;}`,
-    fragmentShader:`uniform float time;uniform float selected;uniform float active;varying vec3 vNormal;varying vec3 vView;varying vec3 vPos;
-      void main(){float rim=pow(1.-abs(dot(normalize(vNormal),normalize(vView))),2.);float scan=.5+.5*sin(vPos.y*45.-time*4.);float band=smoothstep(.94,1.,sin(vPos.y*7.-time*1.2));vec3 base=vec3(.015,.38,.66);vec3 color=base*(.35+.65*rim+.12*scan)+vec3(.02,.55,.8)*band*.18+vec3(.02,.35,.6)*active*.16;float alpha=(.36+.45*rim+.06*scan)*mix(.45,1.,selected);gl_FragColor=vec4(color,alpha);}`,
-    transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending
-  });
-  function detach(o,r){o.mesh.remove(r.surface);o.edge.visible=r.edgeVisible;o.mesh.material.visible=r.originalVisible;o.edge.material.color.copy(r.edgeColor);o.edge.material.opacity=r.edgeOpacity;}
+  const normal=new THREE.MeshPhongMaterial({color:0x2588b7,emissive:0x124b70,emissiveIntensity:.65,specular:0x88dfff,shininess:48,side:THREE.DoubleSide});
+  const selectedMaterial=new THREE.MeshPhongMaterial({color:0x48c9ff,emissive:0x127ba5,emissiveIntensity:.7,specular:0xc5f4ff,shininess:64,side:THREE.DoubleSide});
+  const linkedMaterial=new THREE.MeshPhongMaterial({color:0x70dbff,emissive:0x1986b3,emissiveIntensity:.8,specular:0xd9faff,shininess:64,side:THREE.DoubleSide});
+  function detach(o,r){o.mesh.remove(r.surface);o.mesh.material.visible=r.originalVisible;o.edge.visible=r.edgeVisible;}
   function sync(objects,selected,enabled,now,active=false){
-    const live=new Set(objects);
-    for(const [o,r] of records)if(!enabled||!live.has(o)){detach(o,r);records.delete(o)}
+    for(const [o,r] of records)if(!enabled||!objects.includes(o)){detach(o,r);records.delete(o)}
     if(!enabled)return;
-    shader.uniforms.time.value=now*.001;
     for(const o of objects){
       let r=records.get(o);
       if(!r){
-        const surface=new THREE.Mesh(o.mesh.geometry,shader);
-        surface.renderOrder=2;
-        r={surface,originalVisible:o.mesh.material.visible,edgeVisible:o.edge.visible,edgeColor:o.edge.material.color.clone(),edgeOpacity:o.edge.material.opacity,selected:false,active:false};
-        surface.onBeforeRender=()=>{shader.uniforms.selected.value=r.selected?1:0;shader.uniforms.active.value=r.active?1:0;shader.uniformsNeedUpdate=true};
-        o.mesh.add(surface);records.set(o,r);o.mesh.material.visible=false;o.edge.visible=false;
+        const surface=new THREE.Mesh(o.mesh.geometry,normal);
+        surface.castShadow=false;surface.receiveShadow=false;surface.frustumCulled=false;
+        r={surface,originalVisible:o.mesh.material.visible,edgeVisible:o.edge.visible};
+        o.mesh.add(surface);records.set(o,r);
       }
-      r.selected=o.mesh===selected;r.active=active;o.edge.visible=false;
+      r.surface.material=o.mesh===selected?(active?linkedMaterial:selectedMaterial):normal;
+      o.mesh.material.visible=false;o.edge.visible=false;
     }
   }
-  return {sync,dispose(){for(const [o,r] of records)detach(o,r);records.clear();shader.dispose()}};
+  return {sync,dispose(){for(const [o,r] of records)detach(o,r);records.clear();normal.dispose();selectedMaterial.dispose();linkedMaterial.dispose()}};
 }
