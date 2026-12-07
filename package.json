@@ -1,0 +1,11 @@
+{
+  "name": "3dlab-field",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/smoke.mjs && node --test tests/unit.mjs",
+    "dev": "python -m http.server 8000",
+    "check": "node tests/smoke.mjs"
+  }
+}

@@ -1,0 +1,79 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validProject,ProjectHistory,ProjectStore,parseNumeric} from '../core/project.mjs';
+import {GestureTracker,LOST_GRACE_MS} from '../core/gestures.mjs';
+import {deformVertices} from '../core/geometry.mjs';
+import {PhysicsStepper} from '../core/physics.mjs';
+const item={shape:'field',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#aa9977',roughness:.25,metalness:.6,wireframe:false,deformation:0};
+const project=(name='test')=>({version:1,name,objects:[structuredClone(item)],selected:0});
+const memory=()=>{const m=new Map();return{getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)}};
+test('project validation rejects invalid, oversized and non-finite data',()=>{
+  assert.ok(validProject(project()));
+  for(const change of [{shape:'__proto__'},{scale:NaN},{scale:4},{color:'red'},{roughness:2},{position:[0,0]},{position:[100,0,0]},{deformation:1.6},{wireframe:'true'}])
+    assert.equal(validProject({...project(),objects:[{...item,...change}]}),false);
+  for(const p of [{...project(),name:{}},{...project(),objects:[]},{...project(),objects:Array(13).fill(item)},{...project(),selected:2}])assert.equal(validProject(p),false);
+});
+test('history isolates snapshots, deduplicates and branches after undo',()=>{
+  const h=new ProjectHistory(3),a=project('A');assert.ok(h.push(a));a.name='mutated';assert.equal(h.current.name,'A');assert.equal(h.push(project('A')),false);
+  h.push(project('B'));h.push(project('C'));assert.equal(h.step(-1).name,'B');assert.equal(h.step(1).name,'C');assert.equal(h.step(-1).name,'B');
+  h.push(project('D'));assert.equal(h.canRedo,false);assert.equal(h.current.name,'D');h.push(project('E'));assert.equal(h.size,3);assert.equal(h.step(-1).name,'D');assert.equal(h.step(-1).name,'B');assert.equal(h.step(-1),null);
+});
+test('store migration, backup recovery and storage failures',()=>{
+  const mem=memory(),s=new ProjectStore(mem);mem.setItem('3dlab.project.v5',JSON.stringify(project('legacy')));assert.equal(s.load().name,'legacy');
+  assert.ok(s.save(project('working')));assert.ok(s.backup(s.load()));assert.ok(s.save(project('new')));assert.equal(s.getBackup().name,'working');assert.equal(s.load().name,'new');
+  assert.equal(new ProjectStore({getItem(){throw Error('blocked')},setItem(){throw Error('quota')}}).save(project()),false);
+  assert.equal(new ProjectStore(null).load(),null);
+});
+test('numeric input does not silently turn empty text into zero',()=>{
+  for(const v of ['', ' ', 'NaN','Infinity','hello'])assert.equal(parseNumeric(v),null);
+  assert.equal(parseNumeric('0'),0);assert.equal(parseNumeric('-1.25'),-1.25);
+});
+function hand(kind='none',x=.5){
+  const lm=Array.from({length:21},()=>({x,y:.5,z:0}));lm[0]={x,y:.8};lm[9]={x,y:.5};lm[4]={x:x-.06,y:.4};lm[8]={x:x+(kind==='index'?-.05:.12),y:.4};lm[12]={x:x+(kind==='middle'?-.05:.16),y:.4};return lm;
+}
+const result=(hands,labels=[])=>({landmarks:hands,handedness:labels.map(categoryName=>[{categoryName}])});
+test('pinch requires confirmation, hysteresis prevents false release',()=>{
+  const g=new GestureTracker();assert.equal(g.update(result([hand('index')]),0).points[0].kind,'none');
+  assert.equal(g.update(result([hand('index')]),33).points[0].kind,'index');
+  const borderline=hand('index');borderline[8].x=.55; // ratio .11/.3, inside release hysteresis
+  assert.equal(g.update(result([borderline]),66).points[0].kind,'index');
+  assert.equal(g.update(result([hand()]),99).points[0].kind,'index');assert.equal(g.update(result([hand()]),132).points[0].kind,'none');
+});
+test('middle pinch and manual-mode gating',()=>{
+  const g=new GestureTracker();g.update(result([hand('middle')]),0);assert.equal(g.update(result([hand('middle')]),33).points[0].kind,'middle');
+  g.reset();g.update(result([hand('middle')]),0,{auto:false});assert.equal(g.update(result([hand('middle')]),33,{auto:false}).points[0].kind,'none');
+});
+test('hand identity survives reversed detection order and short dropout',()=>{
+  const g=new GestureTracker();const a=g.update(result([hand('index',.3),hand('index',.7)],['Left','Right']),0).points;
+  const b=g.update(result([hand('index',.7),hand('index',.3)],['Right','Left']),33).points;
+  assert.equal(b[0].key,a[0].key);assert.equal(b[1].key,a[1].key);assert.ok(b[0].x>b[1].x);assert.ok(b.every(p=>p.held));
+  assert.ok(g.update(result([hand('index',.3)],['Left']),66).missingHeld);
+  const c=g.update(result([hand('index',.3),hand('index',.7)],['Left','Right']),99);
+  assert.equal(c.missingHeld,false);assert.equal(c.points[1].key,b[1].key);
+  assert.equal(g.update(result([]),99+LOST_GRACE_MS+1).missingHeld,false);
+});
+test('invalid landmarks are ignored safely',()=>{
+  const g=new GestureTracker();assert.equal(g.update(result([[]]),0).points.length,0);
+  const bad=hand();bad[8].x=NaN;assert.equal(g.update(result([bad]),33).points.length,0);
+});
+test('deformation is reversible and bounded',()=>{
+  const base=new Float32Array([1,.4,.1,-.5,.7,1,0,0,0]),out=new Float32Array(base.length);
+  assert.equal(deformVertices(base,out,8),1.5);assert.ok(out.some((v,i)=>Math.abs(v-base[i])>.001));assert.ok(out.every(Number.isFinite));
+  deformVertices(base,out,0);assert.deepEqual([...out],[...base]);assert.equal(deformVertices(base,out,NaN),0);
+});
+const body=(x=0,y=2,z=0,r=1,s=1)=>({radius:r,target:{position:{x,y,z},scale:s},velocity:{x:0,y:0,z:0}});
+test('fixed-step simulation yields same result across frame rates',()=>{
+  const a=body(),b=body(),p=new PhysicsStepper(),q=new PhysicsStepper();
+  for(let i=0;i<60;i++)p.advance([a],1/60);for(let i=0;i<30;i++)q.advance([b],1/30);
+  assert.ok(Math.abs(a.target.position.y-b.target.position.y)<1e-8);assert.ok(Math.abs(a.velocity.y-b.velocity.y)<1e-8);
+});
+test('oversized object stays finite and does not bounce infinitely against negative wall bounds',()=>{
+  const o=body(4,2,4,2,3.5),s=new PhysicsStepper();o.velocity.x=5;o.velocity.z=4;
+  for(let i=0;i<120;i++)s.advance([o],1/60);
+  assert.equal(o.target.position.x,0);assert.equal(o.target.position.z,0);assert.equal(o.velocity.x,0);assert.equal(o.velocity.z,0);assert.ok(Number.isFinite(o.target.position.y));
+});
+test('locked object stays fixed and overlapping bodies separate',()=>{
+  const a=body(0,2,0),b=body(.1,2,0),s=new PhysicsStepper();
+  for(let i=0;i<8;i++)s.advance([a,b],1/60,o=>o===a);
+  assert.deepEqual(a.target.position,{x:0,y:2,z:0});assert.ok(Math.hypot(b.target.position.x,b.target.position.y-2,b.target.position.z)>1.5);
+});
