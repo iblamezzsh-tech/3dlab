@@ -3,9 +3,23 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node tests/smoke.mjs && node --test tests/unit.mjs",
     "dev": "python -m http.server 8000",
-    "check": "node tests/smoke.mjs"
+    "check": "node tests/smoke.mjs",
+    "build": "node scripts/build.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "three-legacy": "npm:three@0.159.0",
+    "@mediapipe/tasks-vision": "0.10.14",
+    "@dimforge/rapier3d-compat": "0.17.3"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }
