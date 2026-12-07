@@ -3,12 +3,13 @@ export const SHAPES=Object.freeze({cube:'Cube',sphere:'Sphere',torus:'Torus',pyr
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const range=(n,a,b)=>finite(n)&&n>=a&&n<=b;
 const vector=(v,limit)=>Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-limit,limit));
+export function validBrush(strokes){return strokes===undefined||Array.isArray(strokes)&&strokes.length<=24&&strokes.every(s=>Array.isArray(s)&&s.length===8&&s.slice(0,3).every(n=>range(n,-10,10))&&s.slice(3,6).every(n=>range(n,-1.001,1.001))&&Math.abs(Math.hypot(...s.slice(3,6))-1)<.05&&range(s[6],.15,1.5)&&range(s[7],-.6,.6))}
 export function validProject(p){
   return !!p&&p.version===1&&typeof p.name==='string'&&p.name.length<=64&&Array.isArray(p.objects)&&p.objects.length>=1&&p.objects.length<=12&&
     (p.selected===undefined||Number.isInteger(p.selected)&&p.selected>=0&&p.selected<p.objects.length)&&p.objects.every(o=>
       o&&Object.hasOwn(SHAPES,o.shape)&&vector(o.position,20)&&vector(o.rotation,100)&&range(o.scale,.25,3.5)&&
       typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)&&range(o.roughness,0,1)&&range(o.metalness,0,1)&&
-      (o.wireframe===undefined||typeof o.wireframe==='boolean')&&(o.deformation===undefined||range(o.deformation,-1.5,1.5)));
+      (o.wireframe===undefined||typeof o.wireframe==='boolean')&&(o.deformation===undefined||range(o.deformation,-1.5,1.5))&&validBrush(o.brushStrokes));
 }
 export class ProjectHistory {
   #entries=[]; #index=-1; #limit;

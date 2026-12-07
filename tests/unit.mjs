@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {validProject,ProjectHistory,ProjectStore,parseNumeric} from '../core/project.mjs';
-import {GestureTracker,LOST_GRACE_MS} from '../core/gestures.mjs';
-import {deformVertices} from '../core/geometry.mjs';
+import {GestureTracker,LOST_GRACE_MS,derivePinchThresholds} from '../core/gestures.mjs';
+import {deformVertices,applyBrushStrokes} from '../core/geometry.mjs';
 import {PhysicsStepper} from '../core/physics.mjs';
 const item={shape:'field',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#aa9977',roughness:.25,metalness:.6,wireframe:false,deformation:0};
 const project=(name='test')=>({version:1,name,objects:[structuredClone(item)],selected:0});
@@ -76,4 +76,19 @@ test('locked object stays fixed and overlapping bodies separate',()=>{
   const a=body(0,2,0),b=body(.1,2,0),s=new PhysicsStepper();
   for(let i=0;i<8;i++)s.advance([a,b],1/60,o=>o===a);
   assert.deepEqual(a.target.position,{x:0,y:2,z:0});assert.ok(Math.hypot(b.target.position.x,b.target.position.y-2,b.target.position.z)>1.5);
+});
+
+test('localized brush displaces only vertices inside radius and accepts negative strength',()=>{
+  const v=new Float32Array([0,0,0, .2,0,0, 2,0,0]);applyBrushStrokes(v,[[0,0,0,0,1,0,.5,.4]]);
+  assert.ok(v[1]>.39);assert.ok(v[4]>0&&v[4]<v[1]);assert.equal(v[7],0);
+  const neg=new Float32Array([0,0,0]);applyBrushStrokes(neg,[[0,0,0,0,1,0,.5,-.4]]);assert.ok(neg[1]<-.39);
+});
+test('saved brush data is validated and bounded',()=>{
+  const stroke=[0,0,0,0,1,0,.5,.3];assert.ok(validProject({...project(),objects:[{...item,brushStrokes:[stroke]}]}));
+  assert.equal(validProject({...project(),objects:[{...item,brushStrokes:Array(25).fill(stroke)}]}),false);
+  assert.equal(validProject({...project(),objects:[{...item,brushStrokes:[[0,0,0,0,3,0,.5,.3]]}]}),false);
+});
+test('pinch calibration requires distinct poses and yields ordered thresholds',()=>{
+  const v=derivePinchThresholds(Array(12).fill(.8),Array(12).fill(.1));assert.ok(v.close>=.12&&v.release>v.close);
+  assert.equal(derivePinchThresholds(Array(12).fill(.3),Array(12).fill(.28)),null);assert.equal(derivePinchThresholds([.8],[.1]),null);
 });

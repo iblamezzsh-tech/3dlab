@@ -24,9 +24,21 @@ export function deformVertices(base,output,value){
     output[i]=(x*c-z*s)*pulse;output[i+1]=y+.20*value*Math.sin(x*1.5);output[i+2]=x*s+z*c}
   return value;
 }
+/** Local pull/push strokes use a compact smooth falloff and a surface normal. */
+export function applyBrushStrokes(positions,strokes){
+  for(const [cx,cy,cz,nx,ny,nz,radius,strength] of strokes){
+    const radius2=radius*radius;
+    for(let i=0;i<positions.length;i+=3){
+      const dx=positions[i]-cx,dy=positions[i+1]-cy,dz=positions[i+2]-cz,d2=dx*dx+dy*dy+dz*dz;
+      if(d2>=radius2)continue;const t=1-d2/radius2,w=t*t*strength;
+      positions[i]+=nx*w;positions[i+1]+=ny*w;positions[i+2]+=nz*w;
+    }
+  }
+  return positions;
+}
 export function updateDeformation(o,value,force=false){
   if(!o)return false;value=clamp(Number(value)||0,-1.5,1.5);
   if(!force&&Math.abs(value-o.deformation)<.001)return false;
   const g=o.mesh.geometry,a=g.attributes.position;
-  o.deformation=deformVertices(o.basePositions,a.array,value);a.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();o.radius=g.boundingSphere.radius;o.edge.visible=Math.abs(value)<.001;return true;
+  o.deformation=deformVertices(o.basePositions,a.array,value);applyBrushStrokes(a.array,o.brushStrokes||[]);o.geometryRevision=(o.geometryRevision||0)+1;a.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();o.radius=g.boundingSphere.radius;o.edge.visible=Math.abs(value)<.001&&!o.brushStrokes?.length;return true;
 }

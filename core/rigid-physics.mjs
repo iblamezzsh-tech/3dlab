@@ -13,8 +13,8 @@ export async function createRigidPhysics(THREE){
   const orientation=o=>{e.set(o.target.rotation.x,o.target.rotation.y,o.target.rotation.z);q.setFromEuler(e);return{x:q.x,y:q.y,z:q.z,w:q.w}};
   function collider(o){
     const s=o.target.scale;
-    if(o.shape==='sphere'&&!o.deformation)return R.ColliderDesc.ball(1.05*s);
-    if(o.shape==='cube'&&!o.deformation)return R.ColliderDesc.cuboid(.825*s,.825*s,.825*s);
+    if(o.shape==='sphere'&&!o.deformation&&!o.brushStrokes?.length)return R.ColliderDesc.ball(1.05*s);
+    if(o.shape==='cube'&&!o.deformation&&!o.brushStrokes?.length)return R.ColliderDesc.cuboid(.825*s,.825*s,.825*s);
     const attr=o.mesh.geometry.attributes.position,verts=new Float32Array(attr.array.length);
     for(let i=0;i<verts.length;i++)verts[i]=attr.array[i]*s;
     return R.ColliderDesc.convexHull(verts)||R.ColliderDesc.ball(Math.max(.05,o.radius*s));

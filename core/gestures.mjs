@@ -2,8 +2,12 @@
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const distance=(a,b,aspect=1)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
 export const LOST_GRACE_MS=200;
+export const DEFAULT_PINCH=Object.freeze({close:.32,release:.46});
+export function derivePinchThresholds(open,closed){const median=a=>{const b=a.filter(Number.isFinite).slice().sort((x,y)=>x-y);return b.length>=8?b[Math.floor(b.length/2)]:NaN};const hi=median(open),lo=median(closed);if(!Number.isFinite(hi)||!Number.isFinite(lo)||hi-lo<.15||lo>.45)return null;const close=clamp(lo+(hi-lo)*.28,.12,.55),release=clamp(lo+(hi-lo)*.57,close+.07,.8);return {close,release}}
+export function validThresholds(t){return !!t&&Number.isFinite(t.close)&&Number.isFinite(t.release)&&t.close>=.12&&t.close<=.55&&t.release>=t.close+.069&&t.release<=.8}
 export class GestureTracker {
-  constructor(){this.reset()}
+  constructor(){this.thresholds={...DEFAULT_PINCH};this.reset()}
+  setThresholds(value){if(validThresholds(value))this.thresholds={...value}}
   reset(){this.tracks=[];this.nextId=1}
   update(result,now,{aspect=1,auto=true,map=(x,y)=>({x,y})}={}){
     this.tracks=this.tracks.filter(t=>now-t.lastSeen<=LOST_GRACE_MS);
@@ -21,8 +25,8 @@ export class GestureTracker {
       seen.add(t.id);const dt=clamp((now-t.lastSeen)/1000,.008,.15);t.lastSeen=now;t.wrist=lm[0];t.label=label||t.label;
       const palm=Math.max(.025,distance(lm[0],lm[9],aspect)),index=distance(lm[4],lm[8],aspect)/palm,middle=distance(lm[4],lm[12],aspect)/palm;
       let proposed='none';
-      if(t.kind==='index'&&index<.46)proposed='index';else if(auto&&t.kind==='middle'&&middle<.46)proposed='middle';
-      else if(index<.32&&(!auto||index<=middle))proposed='index';else if(auto&&middle<.32)proposed='middle';
+      if(t.kind==='index'&&index<this.thresholds.release)proposed='index';else if(auto&&t.kind==='middle'&&middle<.46)proposed='middle';
+      else if(index<this.thresholds.close&&(!auto||index<=middle))proposed='index';else if(auto&&middle<.32)proposed='middle';
       if(proposed!==t.pending){t.pending=proposed;t.pendingSince=now;t.count=1}else t.count++;
       if(proposed!==t.kind&&t.count>=2&&now-t.pendingSince>=20)t.kind=proposed;
       const finger=t.kind==='middle'?12:8,raw=map(1-(t.kind==='none'?lm[8].x:(lm[4].x+lm[finger].x)/2),t.kind==='none'?lm[8].y:(lm[4].y+lm[finger].y)/2);
