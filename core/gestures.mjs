@@ -9,14 +9,14 @@ export class GestureTracker {
   constructor(){this.thresholds={...DEFAULT_PINCH};this.reset()}
   setThresholds(value){if(validThresholds(value))this.thresholds={...value}}
   reset(){this.tracks=[];this.nextId=1}
-  update(result,now,{aspect=1,auto=true,map=(x,y)=>({x,y})}={}){
-    this.tracks=this.tracks.filter(t=>now-t.lastSeen<=LOST_GRACE_MS);
+  update(result,now,{aspect=1,auto=true,map=(x,y)=>({x,y}),grace=LOST_GRACE_MS,remote=false}={}){
+    this.tracks=this.tracks.filter(t=>now-t.lastSeen<=grace);
     const candidates=(result?.landmarks||[]).slice(0,2).map((lm,i)=>({lm,label:(result.handedness||result.handednesses)?.[i]?.[0]?.categoryName||''})).filter(c=>c.lm?.length>=21&&[0,4,8,9,12].every(i=>Number.isFinite(c.lm[i]?.x)&&Number.isFinite(c.lm[i]?.y)));
     let assignment=[],best=Infinity;
     const search=(i,used,picks,cost)=>{if(i===candidates.length){if(cost<best){best=cost;assignment=picks.slice()}return}
-      const c=candidates[i];search(i+1,used,[...picks,null],cost+.24);
+      const c=candidates[i];search(i+1,used,[...picks,null],cost+(remote?.42:.24));
       for(const t of this.tracks){if(used.has(t.id))continue;const d=distance(c.lm[0],t.wrist,aspect);
-        if(d>.32)continue;const penalty=c.label&&t.label&&c.label!==t.label?.055:0;
+        if(d>(remote?.55:.32))continue;const penalty=c.label&&t.label&&c.label!==t.label?(remote?.14:.055):0;
         search(i+1,new Set([...used,t.id]),[...picks,t],cost+d+penalty)}};
     search(0,new Set(),[],0);
     const seen=new Set(),points=[];
@@ -30,7 +30,7 @@ export class GestureTracker {
       if(proposed!==t.pending){t.pending=proposed;t.pendingSince=now;t.count=1}else t.count++;
       if(proposed!==t.kind&&t.count>=2&&now-t.pendingSince>=20)t.kind=proposed;
       const finger=t.kind==='middle'?12:8,raw=map(1-(t.kind==='none'?lm[8].x:(lm[4].x+lm[finger].x)/2),t.kind==='none'?lm[8].y:(lm[4].y+lm[finger].y)/2);
-      const speed=t.point?distance(raw,t.point)/dt:0,alpha=1-Math.exp(-dt*(12+clamp(speed*13,0,42)));
+      const speed=t.point?distance(raw,t.point)/dt:0,alpha=1-Math.exp(-dt*((remote?20:12)+clamp(speed*(remote?24:13),0,remote?60:42)));
       t.point=t.point?{x:t.point.x+(raw.x-t.point.x)*alpha,y:t.point.y+(raw.y-t.point.y)*alpha}:raw;
       points.push({key:String(t.id),kind:t.kind,held:t.kind!=='none',palm,...t.point});
     }

@@ -112,3 +112,22 @@ test('hologram remote target does not require a raycast or overlap',()=>{
  assert.equal(resolveGestureTarget({remote:false,selected:a,two:true,center:null,first:b}),b);
  assert.equal(cycleTarget([a,b],a,1),b);assert.equal(cycleTarget([a,b],a,-1),b);assert.equal(cycleTarget([],a),null);
 });
+
+import {responseAlpha,trackingGrace,VisionResolution} from '../core/motion.mjs';
+test('motion response is continuous across frame rates and bounded',()=>{
+ const a=responseAlpha(1/60,0,true);assert.ok(a>0&&a<1);
+ assert.ok(responseAlpha(1/60,2,true)>a);
+ assert.ok(Math.abs((1-a)**2-(1-responseAlpha(1/30,0,true)))<1e-10);
+ assert.equal(responseAlpha(0,1,true),0);
+});
+test('adaptive hand dropout grace increases with inference latency and remains bounded',()=>{
+ assert.equal(trackingGrace(10,false),200);assert.ok(trackingGrace(180,true)>trackingGrace(30,true));assert.equal(trackingGrace(5000,true),800);
+ const g=new GestureTracker(),opts={remote:true,grace:600};
+ g.update(result([hand('index')]),0,opts);g.update(result([hand('index')]),33,opts);
+ assert.ok(g.update(result([]),350,opts).missingHeld);
+ assert.ok(g.update(result([hand('index')]),430,opts).points[0].held);
+});
+test('worker resolution downshifts under sustained latency and recovers with hysteresis',()=>{
+ const q=new VisionResolution();for(let i=0;i<25;i++)q.observe(95);assert.equal(q.width,384);
+ for(let i=0;i<200;i++)q.observe(15);assert.equal(q.width,640);
+});

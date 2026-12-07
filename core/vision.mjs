@@ -1,4 +1,5 @@
 import {VISION_ROOT,MODEL_URL} from './config.mjs';
+import {VisionResolution} from './motion.mjs';
 const abortError=()=>new DOMException('Camera setup cancelled','AbortError');
 async function createDetector(signal){
   const vision=await import(VISION_ROOT+'/vision_bundle.mjs');if(signal.aborted)throw abortError();
@@ -8,7 +9,7 @@ async function createDetector(signal){
   if(signal.aborted){detector.close();throw abortError()}return detector;
 }
 class WorkerVision {
-  constructor(worker,signal){this.worker=worker;this.signal=signal;this.pending=null;this.closed=false;this.sequence=0;this.kind='worker';this.abort=()=>this.close();
+  constructor(worker,signal){this.worker=worker;this.signal=signal;this.pending=null;this.closed=false;this.sequence=0;this.kind='worker';this.resolution=new VisionResolution();this.abort=()=>this.close();
     signal.addEventListener('abort',this.abort,{once:true});worker.onmessage=e=>{const msg=e.data,p=this.pending;if(!p||p.id!==msg.id)return;clearTimeout(p.timeout);this.pending=null;msg.error?p.reject(new Error(msg.error)):p.resolve(msg.result)};
     worker.onerror=e=>{e.preventDefault();this.fail(new Error(e.message||'Vision worker failed'))};
   }
@@ -17,8 +18,8 @@ class WorkerVision {
     return new Promise((resolve,reject)=>{const id=++this.sequence;const timer=setTimeout(()=>{this.fail(new Error('Vision worker timed out'))},timeout);
       this.pending={id,resolve,reject,timeout:timer};try{this.worker.postMessage({id,type,...body},transfer)}catch(e){this.fail(e)}});
   }
-  async detect(video,time){const bitmap=await createImageBitmap(video);if(this.closed||this.signal.aborted){bitmap.close();throw abortError()}
-    try{return await this.request('frame',{bitmap,time},[bitmap],3500)}finally{try{bitmap.close()}catch{}}}
+  async detect(video,time){const started=performance.now(),w=video.videoWidth||640,h=video.videoHeight||480,max=this.resolution.width;const bitmap=await (w>max?createImageBitmap(video,{resizeWidth:max,resizeHeight:Math.max(1,Math.round(h*max/w)),resizeQuality:'low'}).catch(()=>createImageBitmap(video)):createImageBitmap(video));if(this.closed||this.signal.aborted){bitmap.close();throw abortError()}
+    try{const result=await this.request('frame',{bitmap,time},[bitmap],3500);this.resolution.observe(performance.now()-started);return result}finally{try{bitmap.close()}catch{}}}
   close(){if(this.closed)return;this.closed=true;this.signal.removeEventListener('abort',this.abort);this.fail(abortError());this.worker.terminate()}
 }
 export async function createVision(signal,{allowWorker=true}={}){

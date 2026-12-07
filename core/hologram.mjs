@@ -17,8 +17,7 @@ export function createHologram(THREE){
       void main(){float rim=pow(1.-abs(dot(normalize(vNormal),normalize(vView))),2.);float scan=.5+.5*sin(vPos.y*45.-time*4.);float band=smoothstep(.94,1.,sin(vPos.y*7.-time*1.2));vec3 base=vec3(.015,.38,.66);vec3 color=base*(.35+.65*rim+.12*scan)+vec3(.02,.55,.8)*band*.18+vec3(.02,.35,.6)*active*.16;float alpha=(.36+.45*rim+.06*scan)*mix(.45,1.,selected);gl_FragColor=vec4(color,alpha);}`,
     transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending
   });
-  const line=new THREE.MeshBasicMaterial({color:0x66dfff,wireframe:true,transparent:true,opacity:.012,depthWrite:false,blending:THREE.AdditiveBlending});
-  function detach(o,r){o.mesh.remove(r.surface,r.wire);o.mesh.material.visible=r.originalVisible;o.edge.material.color.copy(r.edgeColor);o.edge.material.opacity=r.edgeOpacity;}
+  function detach(o,r){o.mesh.remove(r.surface);o.edge.visible=r.edgeVisible;o.mesh.material.visible=r.originalVisible;o.edge.material.color.copy(r.edgeColor);o.edge.material.opacity=r.edgeOpacity;}
   function sync(objects,selected,enabled,now,active=false){
     const live=new Set(objects);
     for(const [o,r] of records)if(!enabled||!live.has(o)){detach(o,r);records.delete(o)}
@@ -27,14 +26,14 @@ export function createHologram(THREE){
     for(const o of objects){
       let r=records.get(o);
       if(!r){
-        const surface=new THREE.Mesh(o.mesh.geometry,shader),wire=new THREE.Mesh(o.mesh.geometry,line);
-        surface.renderOrder=2;wire.renderOrder=3;
-        r={surface,wire,originalVisible:o.mesh.material.visible,edgeColor:o.edge.material.color.clone(),edgeOpacity:o.edge.material.opacity,selected:false,active:false};
+        const surface=new THREE.Mesh(o.mesh.geometry,shader);
+        surface.renderOrder=2;
+        r={surface,originalVisible:o.mesh.material.visible,edgeVisible:o.edge.visible,edgeColor:o.edge.material.color.clone(),edgeOpacity:o.edge.material.opacity,selected:false,active:false};
         surface.onBeforeRender=()=>{shader.uniforms.selected.value=r.selected?1:0;shader.uniforms.active.value=r.active?1:0;shader.uniformsNeedUpdate=true};
-        o.mesh.add(surface,wire);records.set(o,r);o.mesh.material.visible=false;o.edge.material.color.setHex(0x66dfff);
+        o.mesh.add(surface);records.set(o,r);o.mesh.material.visible=false;o.edge.visible=false;
       }
-      r.selected=o.mesh===selected;r.active=active;o.edge.material.opacity=r.selected?.13:.035;
+      r.selected=o.mesh===selected;r.active=active;o.edge.visible=false;
     }
   }
-  return {sync,dispose(){for(const [o,r] of records)detach(o,r);records.clear();shader.dispose();line.dispose()}};
+  return {sync,dispose(){for(const [o,r] of records)detach(o,r);records.clear();shader.dispose()}};
 }
