@@ -1,0 +1,18 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const js=readFileSync(new URL('../studio.js',import.meta.url),'utf8');
+new Function(js);
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
+assert.equal(new Set(ids).size,ids.length,'duplicate DOM IDs');
+for(const [,id] of js.matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.includes(id),'missing DOM ID: '+id);
+const valid=js.slice(js.indexOf('function validProject('),js.indexOf('function loadSaved('));
+const validate=new Function('const names={cube:"Cube",sphere:"Sphere",torus:"Ring",pyramid:"Pyramid",knot:"Knot",icosa:"Crystal"};'+valid+';return validProject;')();
+const item={shape:'cube',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#aaaaaa',roughness:.2,metalness:.5};
+const p={version:1,name:'test',objects:[item],selected:0};
+assert.ok(validate(p));assert.ok(!validate({...p,objects:[]}));assert.ok(!validate({...p,objects:Array(13).fill(item)}));
+for(const patch of [{shape:'bad'},{scale:NaN},{scale:4},{color:'bad'},{position:[0,0]},{roughness:2}])assert.ok(!validate({...p,objects:[{...item,...patch}]}));
+const state=js.slice(js.indexOf('function feedRect()'),js.indexOf('function resize()',js.indexOf('function feedRect()')));
+const mapping=new Function(state+';const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));const workBounds=()=>({left:0,right:1,top:0,bottom:1});const stage={clientWidth:1600,clientHeight:900};const video={videoWidth:640,videoHeight:480};const ar=true;return {f:feedRect(),p:screenPoint(.5,.5),edge:screenPoint(0,.5)};')();
+assert.equal(mapping.f.w/mapping.f.h,4/3);assert.equal(mapping.p.x,.5);assert.equal(mapping.p.y,.5);assert.equal(mapping.edge.x,.125);
+console.log('PASS: syntax, DOM wiring, project validation, camera mapping');
