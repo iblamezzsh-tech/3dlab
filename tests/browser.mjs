@@ -14,7 +14,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
-  browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+  browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await page.goto(origin);await page.waitForFunction(()=>document.querySelector('#heroState').textContent.includes('LIVE 3D'));
@@ -32,6 +32,14 @@ try{
   await page.locator('#projectName').fill('Browser QA');await page.locator('#projectName').press('Tab');
   await page.locator('[data-preset="orbit"]').click();await page.locator('#restoreBackup').click();
   assert.equal(await page.locator('#projectName').inputValue(),'Browser QA');
+  // Localized surface brush must generate a saved stroke and support undo.
+  await page.locator('#newScene').click();
+  await page.locator('[data-mode="brush"]').click();
+  const rect=await page.locator('#stage').boundingBox(),cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
+  await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx,cy-65,{steps:8});await page.mouse.up();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('3dlab.project.v6')).objects[0].brushStrokes.length>0);
+  await page.locator('#undo').click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('3dlab.project.v6')).objects[0].brushStrokes?.length||0),0);
+  await page.locator('#restoreBackup').click();assert.equal(await page.locator('#projectName').inputValue(),'Browser QA');
   await page.locator('[data-transform="px"]').fill('');await page.locator('[data-transform="px"]').press('Tab');
   assert.match(await page.locator('#toast').textContent(),/valid number/);
   await page.locator('#physics').click();await page.waitForFunction(()=>document.querySelector('#physics').textContent==='Gravity on',{}, {timeout:45000});
@@ -53,5 +61,16 @@ try{
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await mobile.goto(origin+'/studio.html');
   await mobile.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:45000});assert.equal(await mobile.locator('#stage canvas').count(),1);
   assert.equal(await mobile.locator('#quickCamera').isVisible(),true);
+  const camera=await browser.newPage({viewport:{width:1100,height:760}});const visionErrors=[];camera.on('pageerror',e=>visionErrors.push(e.message));
+  await camera.goto(origin+'/studio.html');await camera.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:45000});
+  await camera.locator('#cameraButton').click();
+  await camera.waitForFunction(()=>document.querySelector('#status').textContent==='Vision online'||document.querySelector('#cameraError').textContent.length>0,{}, {timeout:90000});
+  assert.equal(await camera.locator('#status').textContent(),'Vision online',await camera.locator('#cameraError').textContent());
+  await camera.waitForFunction(()=>Number(document.querySelector('#trackFps').textContent)>0,{}, {timeout:60000});
+  console.log('PASS simulated camera: '+await camera.locator('#visionHint').textContent());
+  await camera.locator('#focus').click();await camera.locator('#calibrate').click();
+  assert.match(await camera.locator('#calibrationStatus').textContent(),/thumb and index finger apart/);
+  await camera.locator('#calibrate').click();await camera.locator('#cameraButton').click();
+  assert.equal(await camera.locator('#cameraButton').textContent().then(x=>x.trim()),'Enable camera');assert.deepEqual(visionErrors,[]);
   console.log('PASS browser: homepage, WebGL studio, create/delete/duplicate, undo/redo, backups, numeric validation, Rapier, camera denial/cancellation, persistence and mobile.');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
