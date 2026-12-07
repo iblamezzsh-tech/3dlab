@@ -92,6 +92,7 @@ try{
   await send([hand('open',.82)]);await remote.locator('#cameraButton').click();
   await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:12000});
   await send([hand('index',.82)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='MOVE / REMOTE LINK',{}, {timeout:5000});
+  assert.equal(await remote.locator('#handCursor').isVisible(),false,'remote cursor must stay hidden while tracking');assert.equal(await remote.locator('#handCursor2').isVisible(),false);
   await send([hand('index',.66)]);await remote.waitForTimeout(350);
   await send([hand('open',.66)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:5000});
   const moved=await saved();assert.ok(Math.hypot(...moved.position.map((v,i)=>v-initial.position[i]))>.12,'off-object pinch must move selected form');
