@@ -33,3 +33,5 @@ body.field-studio{font-family:system-ui,-apple-system,sans-serif;background:#101
 
 .diagnostic-grid{display:grid;grid-template-columns:1fr auto;gap:8px 10px;font-size:11px;color:var(--muted)}.diagnostic-grid b{font:11px var(--mono);color:var(--ink);text-align:right}.field-studio .diagnostic-grid{border:1px solid var(--line);padding:10px;border-radius:7px}.field-studio .gesture-strip{flex-wrap:wrap;justify-content:center;max-width:90%}
 
+
+#recoveryDialog{width:min(460px,90vw);background:#191b1b;color:#f1ede5;border:1px solid #68625a;border-radius:12px;padding:24px}#recoveryDialog::backdrop{background:#000a}#recoveryDialog h2{margin:0 0 12px}#recoveryDialog p{line-height:1.5}#recoveryDialog select{display:block;width:100%;margin:8px 0 20px;padding:10px;background:#242728;color:inherit}#recoveryDialog>div{display:flex;justify-content:flex-end;gap:8px}

@@ -15,15 +15,15 @@ export class GestureTracker {
     const candidates=(result?.landmarks||[]).slice(0,2).map((lm,i)=>({lm,label:(result.handedness||result.handednesses)?.[i]?.[0]?.categoryName||''})).filter(c=>c.lm?.length>=21&&[0,4,8,9,12].every(i=>Number.isFinite(c.lm[i]?.x)&&Number.isFinite(c.lm[i]?.y)));
     let assignment=[],best=Infinity;
     const search=(i,used,picks,cost)=>{if(i===candidates.length){if(cost<best){best=cost;assignment=picks.slice()}return}
-      const c=candidates[i];search(i+1,used,[...picks,null],cost+(remote?.42:.24));
-      for(const t of this.tracks){if(used.has(t.id))continue;const d=distance(c.lm[0],t.wrist,aspect);
-        if(d>(remote?.55:.32))continue;const penalty=c.label&&t.label&&c.label!==t.label?(remote?.14:.055):0;
-        search(i+1,new Set([...used,t.id]),[...picks,t],cost+d+penalty)}};
+      const c=candidates[i];search(i+1,used,[...picks,null],cost+(remote?.65:.24));
+      for(const t of this.tracks){if(used.has(t.id))continue;const dt=clamp((now-t.lastSeen)/1000,0,.12),same=!!c.label&&c.label===t.label,raw=distance(c.lm[0],t.wrist,aspect),predicted={x:t.wrist.x+(t.vx||0)*dt,y:t.wrist.y+(t.vy||0)*dt};const d=remote?Math.min(raw,distance(c.lm[0],predicted,aspect)+.04):raw;
+        if(raw>(remote?(same?.85:.55):.32))continue;const penalty=c.label&&t.label&&c.label!==t.label?(remote?.35:.055):0;
+        search(i+1,new Set([...used,t.id]),[...picks,t],cost+d+penalty-(remote&&same?.12:0))}};
     search(0,new Set(),[],0);
     const seen=new Set(),points=[];
     for(let i=0;i<candidates.length;i++){
       const {lm,label}=candidates[i];let t=assignment[i];if(!t){t={id:this.nextId++,kind:'none',pending:'none',pendingSince:now,count:0,lastSeen:now,wrist:lm[0],label,point:null,filter:new RemotePointerFilter(),palmFiltered:null};this.tracks.push(t)}
-      seen.add(t.id);const dt=clamp((now-t.lastSeen)/1000,.008,.15);t.lastSeen=now;t.wrist=lm[0];t.label=label||t.label;
+      seen.add(t.id);const dt=clamp((now-t.lastSeen)/1000,.008,.15);t.vx=clamp((lm[0].x-t.wrist.x)/dt,-8,8);t.vy=clamp((lm[0].y-t.wrist.y)/dt,-8,8);t.lastSeen=now;t.wrist=lm[0];t.label=label||t.label;
       const palm=Math.max(.025,distance(lm[0],lm[9],aspect)),index=distance(lm[4],lm[8],aspect)/palm,middle=distance(lm[4],lm[12],aspect)/palm;
       let proposed='none';
       if(t.kind==='index'&&index<this.thresholds.release)proposed='index';else if(auto&&t.kind==='middle'&&middle<.46)proposed='middle';

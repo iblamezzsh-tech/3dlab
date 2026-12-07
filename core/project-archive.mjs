@@ -18,5 +18,6 @@ export class ProjectArchive {
       });this.last=data;return true;
     }catch{return false}});return this.queue;
   }
+  async list(){try{await this.queue;const db=await this.open();return await new Promise((resolve,reject)=>{const rows=[],tx=db.transaction('checkpoints','readonly'),q=tx.objectStore('checkpoints').openCursor(null,'prev');q.onsuccess=()=>{const c=q.result;if(!c){resolve(rows);return}if(validProject(c.value.project))rows.push(c.value);c.continue()};q.onerror=()=>reject(q.error)})}catch{return []}}
   async latest(){try{await this.queue;const db=await this.open();return await new Promise((resolve,reject)=>{const tx=db.transaction('checkpoints','readonly'),cursor=tx.objectStore('checkpoints').openCursor(null,'prev');cursor.onsuccess=()=>{const c=cursor.result;if(!c){resolve(null);return}if(validProject(c.value.project))resolve(c.value.project);else c.continue()};cursor.onerror=()=>reject(cursor.error)})}catch{return null}}
 }
