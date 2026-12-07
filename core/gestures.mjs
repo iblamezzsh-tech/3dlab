@@ -33,7 +33,7 @@ export class GestureTracker {
       const finger=t.kind==='middle'?12:8,raw=remote?map(1-lm[9].x,lm[9].y):map(1-(t.kind==='none'?lm[8].x:(lm[4].x+lm[finger].x)/2),t.kind==='none'?lm[8].y:(lm[4].y+lm[finger].y)/2);
       const speed=t.point?distance(raw,t.point)/dt:0,alpha=1-Math.exp(-dt*((remote?20:12)+clamp(speed*(remote?24:13),0,remote?60:42)));
       if(remote){t.point=t.filter.update(raw,dt);const measures=[distance(lm[0],lm[5],aspect),distance(lm[0],lm[9],aspect),distance(lm[0],lm[13],aspect),distance(lm[0],lm[17],aspect)].filter(Number.isFinite).sort((a,b)=>a-b);const size=Math.max(.025,(measures[1]+measures[2])/2||palm);t.palmFiltered=t.palmFiltered===null?size:t.palmFiltered+(size-t.palmFiltered)*(1-Math.exp(-dt*8))}else t.point=t.point?{x:t.point.x+(raw.x-t.point.x)*alpha,y:t.point.y+(raw.y-t.point.y)*alpha}:raw;
-      points.push({key:String(t.id),kind:t.kind,held:t.kind!=='none',palm:remote?t.palmFiltered:palm,...t.point});
+      const aim=map(1-lm[8].x,lm[8].y);points.push({key:String(t.id),kind:t.kind,held:t.kind!=='none',palm:remote?t.palmFiltered:palm,...t.point,aimX:aim.x,aimY:aim.y});
     }
     // Bound stale unmatched identities even under rapid movement and repeated occlusion.
     this.tracks=this.tracks.sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,4);

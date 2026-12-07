@@ -1,10 +1,12 @@
-import {VISION_ROOT,MODEL_URL,VISION_CLASSIC} from './config.mjs';
+import {VISION_ROOT,MODEL_URL,VISION_CLASSIC,MODEL_SHA256} from './config.mjs';
 import {VisionResolution} from './motion.mjs';
+import {verifiedModel} from './model-integrity.mjs';
 const abortError=()=>new DOMException('Camera setup cancelled','AbortError');
 async function createDetector(signal){
   const vision=await import(VISION_ROOT+'/vision_bundle.mjs');if(signal.aborted)throw abortError();
   const files=await vision.FilesetResolver.forVisionTasks(VISION_ROOT+'/wasm');if(signal.aborted)throw abortError();
-  const options={baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.55,minTrackingConfidence:.55};
+  const buffer=await verifiedModel(MODEL_URL,MODEL_SHA256,signal);
+  const options={baseOptions:{modelAssetBuffer:buffer,delegate:'GPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.55,minTrackingConfidence:.55};
   let detector;try{detector=await vision.HandLandmarker.createFromOptions(files,options)}catch(error){if(signal.aborted)throw abortError();options.baseOptions.delegate='CPU';detector=await vision.HandLandmarker.createFromOptions(files,options)}
   if(signal.aborted){detector.close();throw abortError()}return detector;
 }
@@ -25,7 +27,7 @@ class WorkerVision {
 export async function createVision(signal,{allowWorker=true}={}){
   if(signal.aborted)throw abortError();
   if(allowWorker&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
-    let worker;try{worker=new WorkerVision(new Worker(new URL('./vision-worker.js',import.meta.url),VISION_CLASSIC?{}:{type:'module'}),signal);await worker.request('init',{root:VISION_ROOT,model:MODEL_URL,classic:VISION_CLASSIC},[],20000);return worker}catch(error){worker?.close();if(signal.aborted)throw abortError();console.warn('Worker vision unavailable; using compatibility mode',error)}
+    let worker;try{worker=new WorkerVision(new Worker(new URL('./vision-worker.js',import.meta.url),VISION_CLASSIC?{}:{type:'module'}),signal);await worker.request('init',{root:VISION_ROOT,model:MODEL_URL,classic:VISION_CLASSIC,digest:MODEL_SHA256},[],30000);return worker}catch(error){worker?.close();if(signal.aborted)throw abortError();console.warn('Worker vision unavailable; using compatibility mode: '+(error?.message||String(error)))}
   }
   const local=new AbortController(),cancel=()=>local.abort();signal.addEventListener('abort',cancel,{once:true});let timer;let detector;try{detector=await Promise.race([createDetector(local.signal),new Promise((_,reject)=>{timer=setTimeout(()=>{local.abort();reject(new Error('Hand model setup timed out. Check your connection and retry.'))},25000)})])}finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}if(signal.aborted){detector.close();throw abortError()}let closed=false;
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false}),resolution=new VisionResolution();resolution.width=480;

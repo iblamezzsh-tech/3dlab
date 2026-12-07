@@ -7,3 +7,5 @@ export const THREE_URLS=Object.freeze({webgl2:'https://cdn.jsdelivr.net/npm/thre
 export const RAPIER_URL='https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/+esm';
 
 export const VISION_CLASSIC=false;
+
+export const MODEL_SHA256='fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1';

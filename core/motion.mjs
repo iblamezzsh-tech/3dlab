@@ -39,7 +39,7 @@ export function remoteBounds(point,radius,fov,aspect){
   const tan=Math.tan(fov*Math.PI/360),a=Math.max(.1,aspect),r=clamp(radius||.1,.01,20);
   const tx=tan*a,ty=tan,margin=1.08;
   const minDepth=Math.max(3,r+1,r*margin*Math.sqrt(1+tx*tx)/tx,r*margin*Math.sqrt(1+ty*ty)/ty);
-  const depth=clamp(-point.z,minDepth,Math.max(24,minDepth));
+  const depth=clamp(-point.z,minDepth,Math.max(70,minDepth));
   const xLimit=Math.max(0,depth*tx-r*margin*Math.sqrt(1+tx*tx)),yLimit=Math.max(0,depth*ty-r*margin*Math.sqrt(1+ty*ty));
   return {x:clamp(point.x,-xLimit,xLimit),y:clamp(point.y,-yLimit,yLimit),z:-depth};
 }

@@ -15,7 +15,7 @@ export function createVisionOverlays({video,landmarks,stage,spatial,arCanvas,min
   }
   function drawSpatial(hands,map,{holographic=false,ar=false,link=null}={}){
     if(!sctx)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
-    const dpr=Math.min(devicePixelRatio||1,1.5),key=[w,h,dpr,holographic,ar].join(':');
+    const dpr=Math.min(devicePixelRatio||1,1.5),key=[w,h,dpr,holographic,ar,!!link].join(':');
     if(lastSpatial===hands&&lastSpatialKey===key&&!link)return;lastSpatial=hands;lastSpatialKey=key;
     if(spatial.width!==Math.round(w*dpr)||spatial.height!==Math.round(h*dpr)){spatial.width=Math.round(w*dpr);spatial.height=Math.round(h*dpr)}
     sctx.setTransform(dpr,0,0,dpr,0,0);sctx.clearRect(0,0,w,h);

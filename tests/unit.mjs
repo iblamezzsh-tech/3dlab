@@ -169,9 +169,11 @@ test('prediction is bounded, ignores stale frames and does not mutate source',()
 });
 test('video scheduler ignores stale asynchronous results after stopping',async()=>{
  let cb,resolve,results=0;const video={readyState:2,currentTime:1,requestVideoFrameCallback(fn){cb=fn;return 1},cancelVideoFrameCallback(){}};
- const scheduler=new VisionScheduler(video,{clock:()=>100,onResult:()=>results++,onError:()=>{}});
+ const scheduler=new VisionScheduler(video,{clock:()=>100,raf:fn=>{cb=fn;return 1},cancelRaf:()=>{},onResult:()=>results++,onError:()=>{}});
  scheduler.start({kind:'worker',detect:()=>new Promise(r=>resolve=r)});cb(100,{mediaTime:1});await Promise.resolve();scheduler.stop();resolve({landmarks:[]});await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.equal(results,0);
 });
 
 import {maxFittableRadius} from '../core/motion.mjs';
 test('large remote objects can be constrained below far-plane budget',()=>{const r=maxFittableRadius(42,.49,70),b=remoteBounds({x:0,y:0,z:-1},r,42,.49);assert.ok(-b.z<=70+1e-8);assert.ok(Number.isNaN(wrapAngle(NaN)))});
+
+test('video scheduler ignores an observation started in an old interaction mode',async()=>{let cb,resolve,mode=1,received=0;const video={readyState:2,currentTime:1};const q=new VisionScheduler(video,{clock:()=>100,raf:fn=>{cb=fn;return 1},cancelRaf:()=>{},context:()=>mode,onResult:()=>received++,onError:()=>{}});q.start({kind:'worker',detect:()=>new Promise(r=>resolve=r)});cb(100,{mediaTime:1});await Promise.resolve();mode++;resolve({landmarks:[]});await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.equal(received,0);q.stop()});

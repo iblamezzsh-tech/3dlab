@@ -68,12 +68,13 @@ assert.equal(await page.locator('.experiment-panel').isVisible(),false);assert.e
   assert.equal(await page.locator('#cameraButton').textContent().then(x=>x.trim()),'Enable camera');
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:45000});
   assert.equal(await page.locator('#projectName').inputValue(),'Browser QA');
+  const archived=await page.evaluate(async()=>{const r=await new Promise((resolve,reject)=>{const q=indexedDB.open('3dlab.recovery.v1',1);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});try{return await new Promise((resolve,reject)=>{const q=r.transaction('checkpoints','readonly').objectStore('checkpoints').count();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}finally{r.close()}});assert.ok(archived>=1&&archived<=12,'Recovery archive contains bounded checkpoints');
   assert.deepEqual(errors,[]);
   // Mobile viewport must have an initialized scene and accessible primary controls.
   console.log('QA: mobile');const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});mobile.setDefaultTimeout(12000);await mobile.goto(origin+'/studio.html');
   await mobile.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:45000});assert.equal(await mobile.locator('#stage canvas').count(),1);
   assert.equal(await mobile.locator('#quickCamera').isVisible(),true);
-  await page.close();await mobile.close();console.log('QA: synthetic camera inference');const camera=await browser.newPage({viewport:{width:1100,height:760}});const visionErrors=[];camera.setDefaultTimeout(12000);camera.on('pageerror',e=>visionErrors.push(e.message));
+  await page.close();await mobile.close();console.log('QA: synthetic camera inference');const camera=await browser.newPage({viewport:{width:1100,height:760}});const visionErrors=[];camera.setDefaultTimeout(12000);camera.on('console',m=>{if(m.type()==='warning'||m.type()==='error')console.log('VISION LOG: '+m.text().slice(0,500))});camera.on('pageerror',e=>visionErrors.push(e.message));
   await camera.goto(origin+'/studio.html');await camera.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:45000});
   await camera.locator('#cameraButton').click();
   await camera.waitForFunction(()=>document.querySelector('#status').textContent==='Vision online'||document.querySelector('#cameraError').textContent.length>0,{}, {timeout:60000});
@@ -104,13 +105,16 @@ assert.equal(await page.locator('.experiment-panel').isVisible(),false);assert.e
   await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:12000});
   await send([hand('index',.82)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='MOVE / REMOTE LINK',{}, {timeout:5000});
   assert.equal(await remote.locator('#handCursor').isVisible(),false,'remote cursor must stay hidden while tracking');assert.equal(await remote.locator('#handCursor2').isVisible(),false);
-  await send([hand('index',.66)]);await remote.waitForTimeout(350);
+  await send([hand('index',.66)]);await remote.waitForFunction(initial=>{const a=document.querySelector('#telemetry').textContent.match(/POSITION\s+([-\d.]+)\s*\/\s*([-\d.]+)\s*\/\s*([-\d.]+)/);return a&&Math.hypot(...a.slice(1).map((v,i)=>Number(v)-initial[i]))>.18},initial.position,{timeout:8000});
   await send([hand('open',.66)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:5000});
   const moved=await saved();assert.ok(Math.hypot(...moved.position.map((v,i)=>v-initial.position[i]))>.12,'off-object pinch must move selected form');
   await send([hand('middle',.72)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='ROTATE / REMOTE LINK',{}, {timeout:5000});
-  await send([hand('middle',.62,.55)]);await remote.waitForTimeout(350);await send([hand('open',.62,.55)]);
+  await send([hand('middle',.62,.55)]);await remote.waitForFunction(previous=>{const a=document.querySelector('#telemetry').textContent.match(/ROTATION\s+([-\d.]+)°\s*\/\s*([-\d.]+)°\s*\/\s*([-\d.]+)/);return a&&Math.hypot(...a.slice(1).map((v,i)=>Number(v)*Math.PI/180-previous[i]))>.15},moved.rotation,{timeout:8000});await send([hand('open',.62,.55)]);
   await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:5000});
   const rotated=await saved();assert.ok(Math.hypot(...rotated.rotation.map((v,i)=>v-moved.rotation[i]))>.1);
+  await send([hand('open',.32,.55),hand('open',.68,.55)]);await remote.waitForTimeout(300);
+  await send([hand('index',.32,.55),hand('index',.68,.55)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='SCALE / TWIST / MOVE',{}, {timeout:6000});
+  await send([hand('index',.22,.55),hand('index',.78,.55)]);await remote.waitForFunction(s=>parseFloat(document.querySelector('#scaleReadout').textContent)>s*1.12,rotated.scale,{timeout:8000});await send([hand('open',.22,.55),hand('open',.78,.55)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:6000});assert.ok((await saved()).scale>rotated.scale*1.12);
   await remote.locator('#cameraButton').click();await remote.locator('#experienceField').click();
   assert.equal(await remote.locator('#experienceField').getAttribute('aria-pressed'),'true');
   assert.equal((await saved()).color,initial.color);
