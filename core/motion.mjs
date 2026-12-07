@@ -16,3 +16,35 @@ export class VisionResolution {
     return this.width;
   }
 }
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/** One Euro-inspired adaptive filter: suppress stationary jitter, preserve intentional motion. */
+export class RemotePointerFilter {
+  reset(){this.raw=null;this.value=null;this.speed=0}
+  constructor(){this.reset()}
+  update(point,dt){
+    if(!this.value){this.raw={...point};this.value={...point};return {...this.value}}
+    dt=clamp(dt,.008,.2);
+    const speed=Math.hypot(point.x-this.raw.x,point.y-this.raw.y)/dt;
+    this.speed+=(Math.min(8,speed)-this.speed)*(1-Math.exp(-dt*18));
+    const rate=clamp(8+this.speed*35,8,60),alpha=1-Math.exp(-dt*rate);
+    this.raw={...point};
+    this.value.x+=(point.x-this.value.x)*alpha;this.value.y+=(point.y-this.value.y)*alpha;
+    return {...this.value};
+  }
+}
+/** Fit a conservative bounding sphere within the camera frustum, including large scaled objects. */
+export function remoteBounds(point,radius,fov,aspect){
+  const tan=Math.tan(fov*Math.PI/360),a=Math.max(.1,aspect),r=clamp(radius||.1,.01,20);
+  const minDepth=Math.max(3,r+1,r/(tan*Math.min(1,a)*.85));
+  const depth=clamp(-point.z,minDepth,Math.max(24,minDepth));
+  const half=(depth-r)*tan;
+  const xLimit=Math.max(0,half*a-r),yLimit=Math.max(0,half-r);
+  return {x:clamp(point.x,-xLimit,xLimit),y:clamp(point.y,-yLimit,yLimit),z:-depth};
+}
+/** Reject tiny apparent-size changes; preserve slow deliberate depth movement. */
+export function filteredDepth(previous,palm,initial,dt){
+  const ratio=Math.log(Math.max(.025,palm)/Math.max(.025,initial));
+  const dead=.09,z=clamp(Math.sign(ratio)*Math.max(0,Math.abs(ratio)-dead)*3.2,-1.5,1.5);
+  return previous+(z-previous)*(1-Math.exp(-clamp(dt,.008,.2)*7));
+}

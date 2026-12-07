@@ -142,3 +142,17 @@ test('hologram displays opaque built-in surface and restores original Field stat
   projection.sync([o],mesh,true,20,true);assert.equal(children.length,1);assert.equal(children[0].material.visible,true);
   projection.sync([o],mesh,false,40);assert.equal(children.length,0);assert.equal(original.visible,true);assert.equal(original.color,123);assert.equal(edge.visible,true);projection.dispose();
 });
+
+import {RemotePointerFilter,remoteBounds,filteredDepth} from '../core/motion.mjs';
+test('remote pointer filters stationary noise while following deliberate motion',()=>{
+ const p=new RemotePointerFilter();p.update({x:.5,y:.5},.033);
+ let v=p.update({x:.501,y:.499},.033);assert.ok(Math.abs(v.x-.5)<.0005);
+ for(let i=0;i<6;i++)v=p.update({x:.8,y:.5},.033);assert.ok(v.x>.77&&v.x<=.8);
+});
+test('remote bounds keep scaled forms within the frustum',()=>{
+ for(const aspect of [.5,1,2]){const b=remoteBounds({x:99,y:-99,z:-1},2,42,aspect);const h=(-b.z-2)*Math.tan(42*Math.PI/360);assert.ok(Math.abs(b.x)<=Math.max(0,h*aspect-2)+1e-8);assert.ok(Math.abs(b.y)<=Math.max(0,h-2)+1e-8);assert.ok(b.z<-3);}
+});
+test('depth filter suppresses small size changes and follows deliberate depth movement',()=>{
+ assert.equal(filteredDepth(0,.105,.1,.03),0);
+ let v=0;for(let i=0;i<30;i++)v=filteredDepth(v,.17,.1,.033);assert.ok(v>1&&v<=1.5);
+});

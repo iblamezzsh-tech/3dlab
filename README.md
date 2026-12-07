@@ -45,3 +45,5 @@ Open `studio.html?mode=hologram` or switch between Field and Hologram in the hea
 Hologram defaults to an unobstructed viewport: the command toolbar and camera preview are hidden, the floor and grid are removed, and camera-space movement limits replace the smaller studio bounds. Commands (C) opens touchless tools, V toggles the optional hand/camera visualization, and Tools opens the precision panels. Field's view and mode are restored on exit.
 
 Hologram performance: single-pass projection geometry, no shadows, automatic lower render resolution under sustained low FPS, adaptive worker input resolution, time-based movement smoothing and latency-aware short hand-loss recovery. Real device performance is not guaranteed; diagnostics expose measured FPS and inference turnaround.
+
+Remote control defaults to planar movement to eliminate unintended depth jitter. Depth can be enabled in Commands; it uses a filtered palm-size proxy, not physical depth sensing. F or the center-target button restores the target to the middle without changing its material or shape. The projection retains the built-in opaque material and hidden hand cursors.

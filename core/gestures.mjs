@@ -1,3 +1,4 @@
+import {RemotePointerFilter} from './motion.mjs';
 /** Time-based pinch hysteresis, stable hand association and adaptive filtering. */
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const distance=(a,b,aspect=1)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
@@ -21,7 +22,7 @@ export class GestureTracker {
     search(0,new Set(),[],0);
     const seen=new Set(),points=[];
     for(let i=0;i<candidates.length;i++){
-      const {lm,label}=candidates[i];let t=assignment[i];if(!t){t={id:this.nextId++,kind:'none',pending:'none',pendingSince:now,count:0,lastSeen:now,wrist:lm[0],label,point:null};this.tracks.push(t)}
+      const {lm,label}=candidates[i];let t=assignment[i];if(!t){t={id:this.nextId++,kind:'none',pending:'none',pendingSince:now,count:0,lastSeen:now,wrist:lm[0],label,point:null,filter:new RemotePointerFilter(),palmFiltered:null};this.tracks.push(t)}
       seen.add(t.id);const dt=clamp((now-t.lastSeen)/1000,.008,.15);t.lastSeen=now;t.wrist=lm[0];t.label=label||t.label;
       const palm=Math.max(.025,distance(lm[0],lm[9],aspect)),index=distance(lm[4],lm[8],aspect)/palm,middle=distance(lm[4],lm[12],aspect)/palm;
       let proposed='none';
@@ -31,9 +32,11 @@ export class GestureTracker {
       if(proposed!==t.kind&&t.count>=2&&now-t.pendingSince>=20)t.kind=proposed;
       const finger=t.kind==='middle'?12:8,raw=map(1-(t.kind==='none'?lm[8].x:(lm[4].x+lm[finger].x)/2),t.kind==='none'?lm[8].y:(lm[4].y+lm[finger].y)/2);
       const speed=t.point?distance(raw,t.point)/dt:0,alpha=1-Math.exp(-dt*((remote?20:12)+clamp(speed*(remote?24:13),0,remote?60:42)));
-      t.point=t.point?{x:t.point.x+(raw.x-t.point.x)*alpha,y:t.point.y+(raw.y-t.point.y)*alpha}:raw;
-      points.push({key:String(t.id),kind:t.kind,held:t.kind!=='none',palm,...t.point});
+      if(remote){t.point=t.filter.update(raw,dt);const measures=[distance(lm[0],lm[5],aspect),distance(lm[0],lm[9],aspect),distance(lm[0],lm[13],aspect),distance(lm[0],lm[17],aspect)].filter(Number.isFinite).sort((a,b)=>a-b);const size=Math.max(.025,(measures[1]+measures[2])/2||palm);t.palmFiltered=t.palmFiltered===null?size:t.palmFiltered+(size-t.palmFiltered)*(1-Math.exp(-dt*8))}else t.point=t.point?{x:t.point.x+(raw.x-t.point.x)*alpha,y:t.point.y+(raw.y-t.point.y)*alpha}:raw;
+      points.push({key:String(t.id),kind:t.kind,held:t.kind!=='none',palm:remote?t.palmFiltered:palm,...t.point});
     }
+    // Bound stale unmatched identities even under rapid movement and repeated occlusion.
+    this.tracks=this.tracks.sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,4);
     points.sort((a,b)=>Number(a.key)-Number(b.key));
     return {points,missingHeld:this.tracks.some(t=>t.kind!=='none'&&!seen.has(t.id))};
   }
