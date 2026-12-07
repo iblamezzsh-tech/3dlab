@@ -172,3 +172,6 @@ test('video scheduler ignores stale asynchronous results after stopping',async()
  const scheduler=new VisionScheduler(video,{clock:()=>100,onResult:()=>results++,onError:()=>{}});
  scheduler.start({kind:'worker',detect:()=>new Promise(r=>resolve=r)});cb(100,{mediaTime:1});await Promise.resolve();scheduler.stop();resolve({landmarks:[]});await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.equal(results,0);
 });
+
+import {maxFittableRadius} from '../core/motion.mjs';
+test('large remote objects can be constrained below far-plane budget',()=>{const r=maxFittableRadius(42,.49,70),b=remoteBounds({x:0,y:0,z:-1},r,42,.49);assert.ok(-b.z<=70+1e-8);assert.ok(Number.isNaN(wrapAngle(NaN)))});

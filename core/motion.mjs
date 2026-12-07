@@ -34,6 +34,7 @@ export class RemotePointerFilter {
   }
 }
 /** Fit a conservative bounding sphere within the camera frustum, including large scaled objects. */
+export function maxFittableRadius(fov,aspect,depth=70){const t=Math.tan(fov*Math.PI/360)*Math.min(1,Math.max(.1,aspect));return depth*t/(1.08*Math.sqrt(1+t*t))}
 export function remoteBounds(point,radius,fov,aspect){
   const tan=Math.tan(fov*Math.PI/360),a=Math.max(.1,aspect),r=clamp(radius||.1,.01,20);
   const tx=tan*a,ty=tan,margin=1.08;

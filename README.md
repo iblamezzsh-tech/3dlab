@@ -50,3 +50,5 @@ Remote control defaults to planar movement to eliminate unintended depth jitter.
 
 ## Engineering 3.0
 Video-clock scheduling separates vision from rendering. Production attempts a validated classic MediaPipe worker bundle (for the WASM loader), with a throttled, resized main-thread fallback. Hologram uses stable palm anchors, bounded short-horizon visual prediction, quaternion interpolation, sphere/frustum constraints and canonical saved rotations. Physics remains in Field to avoid invisible collision boundaries. Worker startup and real-device latency require runtime verification.
+
+The studio now separates scene object creation, overlay drawing, camera scheduling, geometry, projection, persistence and recovery. Hologram styles live in hologram.css. Checkpoints are mirrored asynchronously to a bounded IndexedDB recovery archive; the primary small project remains in localStorage. CSP is report-only pending browser compatibility verification. The build logs the official model SHA-256 for reproducibility review.
