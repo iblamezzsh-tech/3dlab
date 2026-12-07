@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import R from '@dimforge/rapier3d-compat';
+import {RAPIER_URL} from '../dist/core/config.mjs';
+const imported=await import(RAPIER_URL);const R=imported.default||imported;
 import {ringColliderParts} from '../core/colliders.mjs';
 test('Rapier compound torus uses multiple colliders without filling its hole',async()=>{
  await R.init();const world=new R.World({x:0,y:0,z:0});
