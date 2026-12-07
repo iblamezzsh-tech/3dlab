@@ -1,4 +1,5 @@
 import {RAPIER_URL} from './config.mjs';
+import {ringColliderParts} from './colliders.mjs';
 /** Optional real rigid-body dynamics. Convex hulls approximate non-convex meshes. */
 const STEP=1/120;
 export async function createRigidPhysics(THREE){
@@ -19,11 +20,12 @@ export async function createRigidPhysics(THREE){
     for(let i=0;i<verts.length;i++)verts[i]=attr.array[i]*s;
     return R.ColliderDesc.convexHull(verts)||R.ColliderDesc.ball(Math.max(.05,o.radius*s));
   }
+  function createColliders(o,body){const ring=!o.deformation&&!o.brushStrokes?.length?ringColliderParts(o.shape,o.target.scale):[];const descriptors=ring.length?ring.map(p=>R.ColliderDesc.ball(p.radius).setTranslation(p.x,p.y,p.z).setDensity(1/ring.length)): [collider(o)];return descriptors.map(d=>world.createCollider(d.setFriction(.62).setRestitution(.26),body))}
   const signature=o=>[o.target.scale,o.deformation,o.geometryRevision||0].join('/');
   function create(o){
     const p=o.target.position,desc=R.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(orientation(o)).setLinearDamping(.18).setAngularDamping(.32).setCcdEnabled(true);
-    const body=world.createRigidBody(desc),c=world.createCollider(collider(o).setFriction(.62).setRestitution(.26),body);
-    body.setLinvel(o.velocity,true);const entry={body,collider:c,signature:signature(o),locked:false,last:null,velocity:null};bodies.set(o,entry);return entry;
+    const body=world.createRigidBody(desc),colliders=createColliders(o,body);
+    body.setLinvel(o.velocity,true);const entry={body,colliders,signature:signature(o),locked:false,last:null,velocity:null};bodies.set(o,entry);return entry;
   }
   function read(o,entry){
     const p=entry.body.translation(),r=entry.body.rotation(),v=entry.body.linvel();
@@ -32,7 +34,7 @@ export async function createRigidPhysics(THREE){
   }
   function sync(o,entry,locked){
     const {body}=entry,p=o.target.position,r=o.target.rotation,sig=signature(o);
-    if(!locked&&sig!==entry.signature){world.removeCollider(entry.collider,true);entry.collider=world.createCollider(collider(o).setFriction(.62).setRestitution(.26),body);entry.signature=sig;}
+    if(!locked&&sig!==entry.signature){for(const c of entry.colliders)world.removeCollider(c,true);entry.colliders=createColliders(o,body);entry.signature=sig;}
     if(locked){if(!entry.locked){body.setBodyType(R.RigidBodyType.KinematicPositionBased,true);entry.locked=true}body.setNextKinematicTranslation(p);body.setNextKinematicRotation(orientation(o));return;}
     if(entry.locked){body.setBodyType(R.RigidBodyType.Dynamic,true);body.setTranslation(p,true);body.setRotation(orientation(o),true);body.setLinvel(o.velocity,true);body.setAngvel({x:0,y:0,z:0},true);entry.locked=false;return}
     if(entry.last&&[p.x,p.y,p.z,r.x,r.y,r.z].some((v,i)=>Math.abs(v-entry.last[i])>1e-5)){body.setTranslation(p,true);body.setRotation(orientation(o),true);body.setLinvel(o.velocity,true);body.setAngvel({x:0,y:0,z:0},true)}

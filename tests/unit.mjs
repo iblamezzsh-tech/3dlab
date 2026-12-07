@@ -192,3 +192,6 @@ import {pinchRatios} from '../core/gestures.mjs';
 test('idle rendering skips unchanged frames and resumes immediately',()=>{const g=new RenderGovernor();assert.ok(g.shouldRender('a'));assert.equal(g.shouldRender('a'),false);assert.ok(g.shouldRender('b'));assert.ok(g.shouldRender('b',true));g.invalidate();assert.ok(g.shouldRender('b'))});
 test('estimated 3D landmarks augment pinch ratio without rejecting image-only input',()=>{const lm=hand('index');const world=lm.map(p=>({x:p.x*.15,y:p.y*.15,z:0}));world[8].z=.015;const a=pinchRatios(lm,1),b=pinchRatios(lm,1,world);assert.ok(b[0]>a[0]);assert.deepEqual(pinchRatios(lm,1,[]),a)});
 test('middle pinch supports independent calibration',()=>{const g=new GestureTracker();g.setThresholds({close:.24,release:.4},'middle');assert.equal(g.middleThresholds.close,.24);assert.equal(g.thresholds.close,.32)});
+
+import {ringColliderParts} from '../core/colliders.mjs';
+test('compound ring parts preserve center and overlap adjacent spheres',()=>{for(const shape of ['torus','field'])for(const scale of [.25,1,3.5]){const p=ringColliderParts(shape,scale);assert.ok(p.length>=24);assert.ok(p.every(q=>Math.hypot(q.x,q.y,q.z)>q.radius));for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<a.radius+b.radius)}}assert.deepEqual(ringColliderParts('cube'),[])});
