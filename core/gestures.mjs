@@ -4,15 +4,17 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const distance=(a,b,aspect=1)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
 export const LOST_GRACE_MS=200;
 export const DEFAULT_PINCH=Object.freeze({close:.32,release:.46});
+/** Fuse normalized image-plane and estimated 3D hand distances when both are valid. */
+export function pinchRatios(lm,aspect=1,world=null){const palm=Math.max(.025,distance(lm[0],lm[9],aspect)),image=[distance(lm[4],lm[8],aspect)/palm,distance(lm[4],lm[12],aspect)/palm];if(!world||world.length<21||![0,4,8,9,12].every(i=>['x','y','z'].every(k=>Number.isFinite(world[i]?.[k]))))return image;const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),size=d(world[0],world[9]);if(size<.015||size>.25)return image;const ratios=[d(world[4],world[8])/size,d(world[4],world[12])/size];return image.map((v,i)=>v*.65+ratios[i]*.35)}
 export function derivePinchThresholds(open,closed){const median=a=>{const b=a.filter(Number.isFinite).slice().sort((x,y)=>x-y);return b.length>=8?b[Math.floor(b.length/2)]:NaN};const hi=median(open),lo=median(closed);if(!Number.isFinite(hi)||!Number.isFinite(lo)||hi-lo<.15||lo>.45)return null;const close=clamp(lo+(hi-lo)*.28,.12,.55),release=clamp(lo+(hi-lo)*.57,close+.07,.8);return {close,release}}
 export function validThresholds(t){return !!t&&Number.isFinite(t.close)&&Number.isFinite(t.release)&&t.close>=.12&&t.close<=.55&&t.release>=t.close+.069&&t.release<=.8}
 export class GestureTracker {
-  constructor(){this.thresholds={...DEFAULT_PINCH};this.reset()}
-  setThresholds(value){if(validThresholds(value))this.thresholds={...value}}
+  constructor(){this.thresholds={...DEFAULT_PINCH};this.middleThresholds={...DEFAULT_PINCH};this.reset()}
+  setThresholds(value,finger='index'){if(validThresholds(value)){if(finger==='middle')this.middleThresholds={...value};else this.thresholds={...value}}}
   reset(){this.tracks=[];this.nextId=1}
   update(result,now,{aspect=1,auto=true,map=(x,y)=>({x,y}),grace=LOST_GRACE_MS,remote=false}={}){
     this.tracks=this.tracks.filter(t=>now-t.lastSeen<=grace);
-    const candidates=(result?.landmarks||[]).slice(0,2).map((lm,i)=>({lm,label:(result.handedness||result.handednesses)?.[i]?.[0]?.categoryName||''})).filter(c=>c.lm?.length>=21&&[0,4,8,9,12].every(i=>Number.isFinite(c.lm[i]?.x)&&Number.isFinite(c.lm[i]?.y)));
+    const candidates=(result?.landmarks||[]).slice(0,2).map((lm,i)=>({lm,world:result.worldLandmarks?.[i],label:(result.handedness||result.handednesses)?.[i]?.[0]?.categoryName||''})).filter(c=>c.lm?.length>=21&&[0,4,8,9,12].every(i=>Number.isFinite(c.lm[i]?.x)&&Number.isFinite(c.lm[i]?.y)));
     let assignment=[],best=Infinity;
     const search=(i,used,picks,cost)=>{if(i===candidates.length){if(cost<best){best=cost;assignment=picks.slice()}return}
       const c=candidates[i];search(i+1,used,[...picks,null],cost+(remote?.65:.24));
@@ -22,12 +24,12 @@ export class GestureTracker {
     search(0,new Set(),[],0);
     const seen=new Set(),points=[];
     for(let i=0;i<candidates.length;i++){
-      const {lm,label}=candidates[i];let t=assignment[i];if(!t){t={id:this.nextId++,kind:'none',pending:'none',pendingSince:now,count:0,lastSeen:now,wrist:lm[0],label,point:null,filter:new RemotePointerFilter(),palmFiltered:null};this.tracks.push(t)}
+      const {lm,label,world}=candidates[i];let t=assignment[i];if(!t){t={id:this.nextId++,kind:'none',pending:'none',pendingSince:now,count:0,lastSeen:now,wrist:lm[0],label,point:null,filter:new RemotePointerFilter(),palmFiltered:null};this.tracks.push(t)}
       seen.add(t.id);const dt=clamp((now-t.lastSeen)/1000,.008,.15);t.vx=clamp((lm[0].x-t.wrist.x)/dt,-8,8);t.vy=clamp((lm[0].y-t.wrist.y)/dt,-8,8);t.lastSeen=now;t.wrist=lm[0];t.label=label||t.label;
-      const palm=Math.max(.025,distance(lm[0],lm[9],aspect)),index=distance(lm[4],lm[8],aspect)/palm,middle=distance(lm[4],lm[12],aspect)/palm;
+      const palm=Math.max(.025,distance(lm[0],lm[9],aspect)),[index,middle]=pinchRatios(lm,aspect,world);
       let proposed='none';
-      if(t.kind==='index'&&index<this.thresholds.release)proposed='index';else if(auto&&t.kind==='middle'&&middle<.46)proposed='middle';
-      else if(index<this.thresholds.close&&(!auto||index<=middle))proposed='index';else if(auto&&middle<.32)proposed='middle';
+      if(t.kind==='index'&&index<this.thresholds.release)proposed='index';else if(auto&&t.kind==='middle'&&middle<this.middleThresholds.release)proposed='middle';
+      else if(index<this.thresholds.close&&(!auto||index<=middle))proposed='index';else if(auto&&middle<this.middleThresholds.close)proposed='middle';
       if(proposed!==t.pending){t.pending=proposed;t.pendingSince=now;t.count=1}else t.count++;
       if(proposed!==t.kind&&t.count>=2&&now-t.pendingSince>=20)t.kind=proposed;
       const finger=t.kind==='middle'?12:8,raw=remote?map(1-lm[9].x,lm[9].y):map(1-(t.kind==='none'?lm[8].x:(lm[4].x+lm[finger].x)/2),t.kind==='none'?lm[8].y:(lm[4].y+lm[finger].y)/2);

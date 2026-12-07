@@ -10,7 +10,7 @@ self.onmessage=async ({data})=>{
       self.postMessage({id,result:true});return;
     }
     if(type==='frame'){
-      try{if(!detector)throw new Error('Vision not initialized');const r=detector.detectForVideo(data.bitmap,data.time);self.postMessage({id,result:{landmarks:r.landmarks,handedness:r.handedness||r.handednesses}})}finally{data.bitmap?.close()}
+      try{if(!detector)throw new Error('Vision not initialized');const r=detector.detectForVideo(data.bitmap,data.time);self.postMessage({id,result:{landmarks:r.landmarks,worldLandmarks:r.worldLandmarks,handedness:r.handedness||r.handednesses}})}finally{data.bitmap?.close()}
     }
   }catch(error){self.postMessage({id,error:error?.message||String(error)})}
 };

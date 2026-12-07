@@ -57,3 +57,5 @@ The model is SHA-256 pinned to the official versioned asset obtained in the veri
 
 ## Engineering 4.0
 Startup recovers archived or backup projects before creating defaults. Checkpoint picker exposes prior versions. Scene restoration stages new objects before replacing the existing scene. Remote association uses handedness and wrist velocity. Remote wheel and predicted transforms use camera-space constraints; Field reframes displaced objects. These are targeted regression fixes, not real-device certification.
+
+4.0 adds demand-based GPU submission for unchanged scenes, independent of the camera and frame clocks. Gesture recognition combines valid estimated world landmarks with image-plane distances and supports separately calibrated index and middle thresholds. Old index-only calibration remains readable. World landmarks are not real depth-sensor measurements.

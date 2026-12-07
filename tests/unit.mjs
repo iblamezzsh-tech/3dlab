@@ -186,3 +186,9 @@ test('fast same-handed remote motion preserves active pinch identity',()=>{const
 
 import {fitDistance} from '../core/viewport.mjs';
 test('scene framing is conservative for wide and portrait views',()=>{for(const aspect of [.3,1,2]){const d=fitDistance(10,42,aspect),a=Math.atan(Math.tan(42*Math.PI/360)*Math.min(1,aspect));assert.ok(d*Math.sin(a)>=11.2-1e-9)}});
+
+import {RenderGovernor} from '../core/render-governor.mjs';
+import {pinchRatios} from '../core/gestures.mjs';
+test('idle rendering skips unchanged frames and resumes immediately',()=>{const g=new RenderGovernor();assert.ok(g.shouldRender('a'));assert.equal(g.shouldRender('a'),false);assert.ok(g.shouldRender('b'));assert.ok(g.shouldRender('b',true));g.invalidate();assert.ok(g.shouldRender('b'))});
+test('estimated 3D landmarks augment pinch ratio without rejecting image-only input',()=>{const lm=hand('index');const world=lm.map(p=>({x:p.x*.15,y:p.y*.15,z:0}));world[8].z=.015;const a=pinchRatios(lm,1),b=pinchRatios(lm,1,world);assert.ok(b[0]>a[0]);assert.deepEqual(pinchRatios(lm,1,[]),a)});
+test('middle pinch supports independent calibration',()=>{const g=new GestureTracker();g.setThresholds({close:.24,release:.4},'middle');assert.equal(g.middleThresholds.close,.24);assert.equal(g.thresholds.close,.32)});
