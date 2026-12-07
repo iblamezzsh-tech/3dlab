@@ -12,7 +12,7 @@ const server=createServer(async(req,res)=>{try{
 }catch{res.statusCode=404;res.end('Not found')}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-let browser;const watchdog=setTimeout(()=>{console.error('Browser QA exceeded 180-second deadline');process.exit(1)},180000);
+let browser;const watchdog=setTimeout(()=>{console.error('Browser QA exceeded 240-second deadline');process.exit(1)},240000);
 try{
   browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
@@ -73,5 +73,36 @@ try{
   assert.match(await camera.locator('#calibrationStatus').textContent(),/thumb and index finger apart/);
   await camera.locator('#calibrate').click();await camera.locator('#cameraButton').click();
   assert.equal(await camera.locator('#cameraButton').textContent().then(x=>x.trim()),'Enable camera');assert.deepEqual(visionErrors,[]);
+  await camera.close();
+  console.log('QA: remote off-object gesture');
+  const remote=await browser.newPage({viewport:{width:1200,height:800}});remote.setDefaultTimeout(12000);
+  const remoteErrors=[];remote.on('pageerror',e=>remoteErrors.push(e.message));
+  // Only the test browser receives simulated landmarks. Production still runs MediaPipe.
+  await remote.route('**/core/vision.mjs',route=>route.fulfill({contentType:'text/javascript',body:"export async function createVision(){return {kind:'main',detect(){return window.__qaLandmarks||{landmarks:[]}},close(){}}}"}));
+  await remote.goto(origin+'/studio.html?mode=hologram');
+  await remote.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:20000});
+  assert.equal(await remote.locator('#experienceHolo').getAttribute('aria-pressed'),'true');
+  const hand=(kind,x,y=.62)=>{
+    const lm=Array.from({length:21},()=>({x,y,z:0}));lm[0]={x,y:y+.26};lm[9]={x,y:y-.04};
+    lm[4]={x:x-.05,y};lm[8]={x:x+(kind==='index'?-.045:.12),y};lm[12]={x:x+(kind==='middle'?-.045:.16),y};return lm;
+  };
+  const send=async (hands)=>remote.evaluate(h=>{window.__qaLandmarks={landmarks:h,handedness:h.map((_,i)=>[{categoryName:i?'Right':'Left'}])}},hands);
+  const saved=()=>remote.evaluate(()=>JSON.parse(localStorage.getItem('3dlab.project.v6')).objects[0]);
+  const initial=await saved();
+  await send([hand('open',.82)]);await remote.locator('#cameraButton').click();
+  await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:12000});
+  await send([hand('index',.82)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='MOVE / REMOTE LINK',{}, {timeout:5000});
+  await send([hand('index',.66)]);await remote.waitForTimeout(350);
+  await send([hand('open',.66)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:5000});
+  const moved=await saved();assert.ok(Math.hypot(...moved.position.map((v,i)=>v-initial.position[i]))>.12,'off-object pinch must move selected form');
+  await send([hand('middle',.72)]);await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='ROTATE / REMOTE LINK',{}, {timeout:5000});
+  await send([hand('middle',.62,.55)]);await remote.waitForTimeout(350);await send([hand('open',.62,.55)]);
+  await remote.waitForFunction(()=>document.querySelector('#hudState').textContent==='REMOTE / ARMED',{}, {timeout:5000});
+  const rotated=await saved();assert.ok(Math.hypot(...rotated.rotation.map((v,i)=>v-moved.rotation[i]))>.1);
+  await remote.locator('#cameraButton').click();await remote.locator('#experienceField').click();
+  assert.equal(await remote.locator('#experienceField').getAttribute('aria-pressed'),'true');
+  assert.equal((await saved()).color,initial.color);
+  assert.deepEqual(remoteErrors,[]);await remote.close();
+  console.log('PASS remote: synthetic off-object move, rotate, shared project and material preservation');
   console.log('PASS browser: homepage, WebGL studio, create/delete/duplicate, undo/redo, backups, numeric validation, Rapier, camera denial/cancellation, persistence and mobile.');
 }finally{clearTimeout(watchdog);await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}
