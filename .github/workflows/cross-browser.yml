@@ -1,7 +1,7 @@
 name: Cross-browser smoke
 on:
   push:
-    branches: [main, engineering-v3]
+    branches: [main, engineering-v3, engineering-v4]
   pull_request:
 permissions:
   contents: read

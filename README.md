@@ -54,3 +54,6 @@ Video-clock scheduling separates vision from rendering. Production attempts a va
 The studio now separates scene object creation, overlay drawing, camera scheduling, geometry, projection, persistence and recovery. Hologram styles live in hologram.css. Checkpoints are mirrored asynchronously to a bounded IndexedDB recovery archive; the primary small project remains in localStorage. CSP is report-only pending browser compatibility verification. The build logs the official model SHA-256 for reproducibility review.
 
 The model is SHA-256 pinned to the official versioned asset obtained in the verified CI build, and checked before WASM initialization. The vision scheduler polls the video clock independently of rendering to handle hidden-video throttling. Expanded QA adds stale interaction cancellation, two-hand remote scaling, archive persistence, dependency auditing, and Firefox/WebKit smoke coverage.
+
+## Engineering 4.0
+Startup recovers archived or backup projects before creating defaults. Checkpoint picker exposes prior versions. Scene restoration stages new objects before replacing the existing scene. Remote association uses handedness and wrist velocity. Remote wheel and predicted transforms use camera-space constraints; Field reframes displaced objects. These are targeted regression fixes, not real-device certification.
