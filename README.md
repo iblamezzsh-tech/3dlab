@@ -1,26 +1,37 @@
-# 3D LAB / FIELD
+# 3D LAB / FIELD — Engineering 2.0
 
-An experimental browser-based spatial instrument. The homepage renders a live procedural sculpture, and the studio provides camera-based hand interaction, geometry deformation and multi-object composition.
+A spatial interaction studio with real-time 3D rendering, hand tracking, parametric mesh deformation, project history and optional rigid-body simulation.
 
-## Run
+## Development and release
 
-Serve this directory on localhost (for example, `python -m http.server 8000`) or deploy to HTTPS. The homepage uses a small native WebGL renderer with a Canvas2D projected-mesh fallback. The studio uses Three.js and MediaPipe loaded from pinned CDN versions. Webcam access requires permission, a compatible browser and internet access for the model.
+Node.js 22 or newer is required for the build/test toolchain.
 
-## Interactions
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
 
-- Thumb + index pinch: aim, grab and move a form.
-- Thumb + middle pinch: rotate in automatic mode.
-- Two index pinches: scale and twist.
-- Sculpt mode: select Sculpt, then pinch or drag horizontally to deform actual mesh vertices. Reset form restores the original geometry.
-- Drag background to orbit the view. Mouse and touch controls remain available.
-- Tools opens the inspector, including material, numeric transforms, deformation, quality settings, project files and history.
-- Camera World is a video composite, not a world-anchored AR scene. Relative hand depth is experimental.
-- Local project storage, JSON import/export, PNG rendering and history are supported. Camera frames are not stored or uploaded by this app.
+Serve `dist/` using a local HTTP server; the raw source also works on localhost with pinned CDN imports. Vercel builds the production distribution using the lockfile. The model is downloaded on demand from its pinned official Google URL. The runtime JS and WASM libraries are served locally in a production build.
 
-## Source
+## Architecture
 
-`index.html`, `field.css`, `field.js`: live landing experience.
-`studio.html`, `studio.css`, `studio.js`: spatial workspace.
-Run `node tests/smoke.mjs` for basic source and project checks.
+- `index.html`, `field.js`, `field.css`: procedural landing experience.
+- `studio.html`, `studio.css`, `studio.js`: editor shell and interaction coordinator.
+- `core/project.mjs`: validated project schema, history and local storage with backup.
+- `core/gestures.mjs`: stable hand association, temporal hysteresis and smoothing.
+- `core/vision.mjs`, `core/vision-worker.js`: cancellable vision pipeline with one in-flight frame and main-thread fallback.
+- `core/geometry.mjs`: geometry construction and reversible mesh deformation.
+- `core/rendering.mjs`: renderer and GPU lifecycle.
+- `core/rigid-physics.mjs`, `core/physics.mjs`: optional Rapier dynamics and deterministic simplified fallback.
+- `tests/`: source checks, unit tests and Chromium integration checks.
 
-Physical camera performance and the full deployed WebGL studio still require device testing. Collision geometry is approximate.
+## Interaction
+
+Index/thumb pinch moves a targeted form; middle/thumb pinch rotates in automatic mode; two index pinches scale and twist. Brief loss of tracking pauses rather than immediately releasing the gesture. Use Sculpt to bend and twist the entire mesh. Tools exposes material editing, transforms, backups, imports, exports and history. Switching experiments asks for confirmation and preserves a recoverable backup.
+
+## Limitations
+
+Camera frames are processed in the browser. Webcam accuracy varies by hardware, orientation and light. The worker may fall back to main-thread inference. Camera compositing is not world-anchored AR, and relative depth remains estimated. Rapier uses convex approximations for concave geometry; compatibility physics uses spheres. Sculpt is parametric deformation, not a full topology-editing system. Browser tests simulate camera permission/cancellation; physical webcam and real-device performance tests remain necessary.

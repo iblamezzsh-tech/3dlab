@@ -1,7 +1,8 @@
+import {RAPIER_URL} from './config.mjs';
 /** Optional real rigid-body dynamics. Convex hulls approximate non-convex meshes. */
 const STEP=1/120;
 export async function createRigidPhysics(THREE){
-  const imported=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/+esm'),R=imported.default||imported;
+  const imported=await import(RAPIER_URL),R=imported.default||imported;
   await R.init();
   const world=new R.World({x:0,y:-9.81,z:0});world.timestep=STEP;
   const bodies=new Map();let accumulator=0,disposed=false;
