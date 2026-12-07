@@ -1,0 +1,5 @@
+/** Pinned runtime assets. */
+export const VISION_VERSION='0.10.14';
+export const VISION_ROOT='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VISION_VERSION;
+export const MODEL_URL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+export const THREE_URLS=Object.freeze({webgl2:'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',webgl1:'https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.module.js'});

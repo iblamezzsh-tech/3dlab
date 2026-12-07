@@ -1,0 +1,31 @@
+import {VISION_ROOT,MODEL_URL} from './config.mjs';
+const abortError=()=>new DOMException('Camera setup cancelled','AbortError');
+async function createDetector(signal){
+  const vision=await import(VISION_ROOT+'/vision_bundle.mjs');if(signal.aborted)throw abortError();
+  const files=await vision.FilesetResolver.forVisionTasks(VISION_ROOT+'/wasm');if(signal.aborted)throw abortError();
+  const options={baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.55,minTrackingConfidence:.55};
+  let detector;try{detector=await vision.HandLandmarker.createFromOptions(files,options)}catch(error){if(signal.aborted)throw abortError();options.baseOptions.delegate='CPU';detector=await vision.HandLandmarker.createFromOptions(files,options)}
+  if(signal.aborted){detector.close();throw abortError()}return detector;
+}
+class WorkerVision {
+  constructor(worker,signal){this.worker=worker;this.signal=signal;this.pending=null;this.closed=false;this.sequence=0;this.kind='worker';this.abort=()=>this.close();
+    signal.addEventListener('abort',this.abort,{once:true});worker.onmessage=e=>{const msg=e.data,p=this.pending;if(!p||p.id!==msg.id)return;clearTimeout(p.timeout);this.pending=null;msg.error?p.reject(new Error(msg.error)):p.resolve(msg.result)};
+    worker.onerror=e=>{e.preventDefault();this.fail(new Error(e.message||'Vision worker failed'))};
+  }
+  fail(error){const p=this.pending;if(p){clearTimeout(p.timeout);this.pending=null;p.reject(error)}}
+  request(type,body={},transfer=[],timeout=15000){if(this.closed||this.signal.aborted)return Promise.reject(abortError());if(this.pending)return Promise.reject(new Error('Vision request already in flight'));
+    return new Promise((resolve,reject)=>{const id=++this.sequence;const timer=setTimeout(()=>{this.fail(new Error('Vision worker timed out'))},timeout);
+      this.pending={id,resolve,reject,timeout:timer};try{this.worker.postMessage({id,type,...body},transfer)}catch(e){this.fail(e)}});
+  }
+  async detect(video,time){const bitmap=await createImageBitmap(video);if(this.closed||this.signal.aborted){bitmap.close();throw abortError()}
+    try{return await this.request('frame',{bitmap,time},[bitmap],3500)}finally{try{bitmap.close()}catch{}}}
+  close(){if(this.closed)return;this.closed=true;this.signal.removeEventListener('abort',this.abort);this.fail(abortError());this.worker.terminate()}
+}
+export async function createVision(signal,{allowWorker=true}={}){
+  if(signal.aborted)throw abortError();
+  if(allowWorker&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
+    let worker;try{worker=new WorkerVision(new Worker(new URL('./vision-worker.js',import.meta.url)),signal);await worker.request('init',{root:VISION_ROOT,model:MODEL_URL},[],20000);return worker}catch(error){worker?.close();if(signal.aborted)throw abortError();console.warn('Worker vision unavailable; using compatibility mode',error)}
+  }
+  const detector=await createDetector(signal);let closed=false;
+  return {kind:'main',detect(video,time){if(closed||signal.aborted)throw abortError();return detector.detectForVideo(video,time)},close(){if(!closed){closed=true;detector.close()}}};
+}

@@ -1,0 +1,36 @@
+/** Time-based pinch hysteresis, stable hand association and adaptive filtering. */
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const distance=(a,b,aspect=1)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
+export const LOST_GRACE_MS=200;
+export class GestureTracker {
+  constructor(){this.reset()}
+  reset(){this.tracks=[];this.nextId=1}
+  update(result,now,{aspect=1,auto=true,map=(x,y)=>({x,y})}={}){
+    this.tracks=this.tracks.filter(t=>now-t.lastSeen<=LOST_GRACE_MS);
+    const candidates=(result?.landmarks||[]).slice(0,2).map((lm,i)=>({lm,label:(result.handedness||result.handednesses)?.[i]?.[0]?.categoryName||''})).filter(c=>c.lm?.length>=21&&[0,4,8,9,12].every(i=>Number.isFinite(c.lm[i]?.x)&&Number.isFinite(c.lm[i]?.y)));
+    let assignment=[],best=Infinity;
+    const search=(i,used,picks,cost)=>{if(i===candidates.length){if(cost<best){best=cost;assignment=picks.slice()}return}
+      const c=candidates[i];search(i+1,used,[...picks,null],cost+.24);
+      for(const t of this.tracks){if(used.has(t.id))continue;const d=distance(c.lm[0],t.wrist,aspect);
+        if(d>.32)continue;const penalty=c.label&&t.label&&c.label!==t.label?.055:0;
+        search(i+1,new Set([...used,t.id]),[...picks,t],cost+d+penalty)}};
+    search(0,new Set(),[],0);
+    const seen=new Set(),points=[];
+    for(let i=0;i<candidates.length;i++){
+      const {lm,label}=candidates[i];let t=assignment[i];if(!t){t={id:this.nextId++,kind:'none',pending:'none',pendingSince:now,count:0,lastSeen:now,wrist:lm[0],label,point:null};this.tracks.push(t)}
+      seen.add(t.id);const dt=clamp((now-t.lastSeen)/1000,.008,.15);t.lastSeen=now;t.wrist=lm[0];t.label=label||t.label;
+      const palm=Math.max(.025,distance(lm[0],lm[9],aspect)),index=distance(lm[4],lm[8],aspect)/palm,middle=distance(lm[4],lm[12],aspect)/palm;
+      let proposed='none';
+      if(t.kind==='index'&&index<.46)proposed='index';else if(auto&&t.kind==='middle'&&middle<.46)proposed='middle';
+      else if(index<.32&&(!auto||index<=middle))proposed='index';else if(auto&&middle<.32)proposed='middle';
+      if(proposed!==t.pending){t.pending=proposed;t.pendingSince=now;t.count=1}else t.count++;
+      if(proposed!==t.kind&&t.count>=2&&now-t.pendingSince>=20)t.kind=proposed;
+      const finger=t.kind==='middle'?12:8,raw=map(1-(t.kind==='none'?lm[8].x:(lm[4].x+lm[finger].x)/2),t.kind==='none'?lm[8].y:(lm[4].y+lm[finger].y)/2);
+      const speed=t.point?distance(raw,t.point)/dt:0,alpha=1-Math.exp(-dt*(12+clamp(speed*13,0,42)));
+      t.point=t.point?{x:t.point.x+(raw.x-t.point.x)*alpha,y:t.point.y+(raw.y-t.point.y)*alpha}:raw;
+      points.push({key:String(t.id),kind:t.kind,held:t.kind!=='none',palm,...t.point});
+    }
+    points.sort((a,b)=>Number(a.key)-Number(b.key));
+    return {points,missingHeld:this.tracks.some(t=>t.kind!=='none'&&!seen.has(t.id))};
+  }
+}
