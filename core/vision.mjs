@@ -1,4 +1,4 @@
-import {VISION_ROOT,MODEL_URL} from './config.mjs';
+import {VISION_ROOT,MODEL_URL,VISION_CLASSIC} from './config.mjs';
 import {VisionResolution} from './motion.mjs';
 const abortError=()=>new DOMException('Camera setup cancelled','AbortError');
 async function createDetector(signal){
@@ -25,8 +25,9 @@ class WorkerVision {
 export async function createVision(signal,{allowWorker=true}={}){
   if(signal.aborted)throw abortError();
   if(allowWorker&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
-    let worker;try{worker=new WorkerVision(new Worker(new URL('./vision-worker.js',import.meta.url)),signal);await worker.request('init',{root:VISION_ROOT,model:MODEL_URL},[],20000);return worker}catch(error){worker?.close();if(signal.aborted)throw abortError();console.warn('Worker vision unavailable; using compatibility mode',error)}
+    let worker;try{worker=new WorkerVision(new Worker(new URL('./vision-worker.js',import.meta.url),VISION_CLASSIC?{}:{type:'module'}),signal);await worker.request('init',{root:VISION_ROOT,model:MODEL_URL,classic:VISION_CLASSIC},[],20000);return worker}catch(error){worker?.close();if(signal.aborted)throw abortError();console.warn('Worker vision unavailable; using compatibility mode',error)}
   }
   const local=new AbortController(),cancel=()=>local.abort();signal.addEventListener('abort',cancel,{once:true});let timer;let detector;try{detector=await Promise.race([createDetector(local.signal),new Promise((_,reject)=>{timer=setTimeout(()=>{local.abort();reject(new Error('Hand model setup timed out. Check your connection and retry.'))},25000)})])}finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}if(signal.aborted){detector.close();throw abortError()}let closed=false;
-  return {kind:'main',detect(video,time){if(closed||signal.aborted)throw abortError();return detector.detectForVideo(video,time)},close(){if(!closed){closed=true;detector.close()}}};
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false}),resolution=new VisionResolution();resolution.width=480;
+  return {kind:'main',detect(video,time){if(closed||signal.aborted)throw abortError();const start=performance.now(),w=video.videoWidth||640,h=video.videoHeight||480;let input=video;if(ctx&&w>resolution.width){const nw=resolution.width,nh=Math.max(1,Math.round(h*nw/w));if(canvas.width!==nw||canvas.height!==nh){canvas.width=nw;canvas.height=nh}ctx.drawImage(video,0,0,nw,nh);input=canvas}const r=detector.detectForVideo(input,time);resolution.observe(performance.now()-start);return r},close(){if(!closed){closed=true;detector.close();canvas.width=canvas.height=1}}};
 }

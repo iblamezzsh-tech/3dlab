@@ -36,10 +36,10 @@ export class RemotePointerFilter {
 /** Fit a conservative bounding sphere within the camera frustum, including large scaled objects. */
 export function remoteBounds(point,radius,fov,aspect){
   const tan=Math.tan(fov*Math.PI/360),a=Math.max(.1,aspect),r=clamp(radius||.1,.01,20);
-  const minDepth=Math.max(3,r+1,r/(tan*Math.min(1,a)*.85));
+  const tx=tan*a,ty=tan,margin=1.08;
+  const minDepth=Math.max(3,r+1,r*margin*Math.sqrt(1+tx*tx)/tx,r*margin*Math.sqrt(1+ty*ty)/ty);
   const depth=clamp(-point.z,minDepth,Math.max(24,minDepth));
-  const half=(depth-r)*tan;
-  const xLimit=Math.max(0,half*a-r),yLimit=Math.max(0,half-r);
+  const xLimit=Math.max(0,depth*tx-r*margin*Math.sqrt(1+tx*tx)),yLimit=Math.max(0,depth*ty-r*margin*Math.sqrt(1+ty*ty));
   return {x:clamp(point.x,-xLimit,xLimit),y:clamp(point.y,-yLimit,yLimit),z:-depth};
 }
 /** Reject tiny apparent-size changes; preserve slow deliberate depth movement. */
@@ -47,4 +47,11 @@ export function filteredDepth(previous,palm,initial,dt){
   const ratio=Math.log(Math.max(.025,palm)/Math.max(.025,initial));
   const dead=.09,z=clamp(Math.sign(ratio)*Math.max(0,Math.abs(ratio)-dead)*3.2,-1.5,1.5);
   return previous+(z-previous)*(1-Math.exp(-clamp(dt,.008,.2)*7));
+}
+
+/** Bounded visual prediction, disabled when the observation is stale. */
+export function predictPosition(position,velocity,ageMs,enabled=true){
+ const seconds=enabled&&ageMs<=120?clamp(ageMs/1000,0,.045):0;
+ const speed=Math.hypot(velocity.x,velocity.y,velocity.z),gain=speed>8?8/speed:1;
+ return {x:position.x+velocity.x*seconds*gain,y:position.y+velocity.y*seconds*gain,z:position.z+velocity.z*seconds*gain};
 }

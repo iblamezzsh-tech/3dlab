@@ -9,7 +9,7 @@ const project=(name='test')=>({version:1,name,objects:[structuredClone(item)],se
 const memory=()=>{const m=new Map();return{getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)}};
 test('project validation rejects invalid, oversized and non-finite data',()=>{
   assert.ok(validProject(project()));
-  for(const change of [{shape:'__proto__'},{scale:NaN},{scale:4},{color:'red'},{roughness:2},{position:[0,0]},{position:[100,0,0]},{deformation:1.6},{wireframe:'true'}])
+  for(const change of [{shape:'__proto__'},{scale:NaN},{scale:4},{color:'red'},{roughness:2},{position:[0,0]},{position:[129,0,0]},{deformation:1.6},{wireframe:'true'}])
     assert.equal(validProject({...project(),objects:[{...item,...change}]}),false);
   for(const p of [{...project(),name:{}},{...project(),objects:[]},{...project(),objects:Array(13).fill(item)},{...project(),selected:2}])assert.equal(validProject(p),false);
 });
@@ -150,9 +150,25 @@ test('remote pointer filters stationary noise while following deliberate motion'
  for(let i=0;i<6;i++)v=p.update({x:.8,y:.5},.033);assert.ok(v.x>.77&&v.x<=.8);
 });
 test('remote bounds keep scaled forms within the frustum',()=>{
- for(const aspect of [.5,1,2]){const b=remoteBounds({x:99,y:-99,z:-1},2,42,aspect);const h=(-b.z-2)*Math.tan(42*Math.PI/360);assert.ok(Math.abs(b.x)<=Math.max(0,h*aspect-2)+1e-8);assert.ok(Math.abs(b.y)<=Math.max(0,h-2)+1e-8);assert.ok(b.z<-3);}
+ for(const aspect of [.5,1,2]){const b=remoteBounds({x:99,y:-99,z:-1},2,42,aspect);const ty=Math.tan(42*Math.PI/360),tx=ty*aspect;assert.ok((-b.z*tx-Math.abs(b.x))/Math.sqrt(1+tx*tx)>=2-1e-8);assert.ok((-b.z*ty-Math.abs(b.y))/Math.sqrt(1+ty*ty)>=2-1e-8);assert.ok(b.z<-3);}
 });
 test('depth filter suppresses small size changes and follows deliberate depth movement',()=>{
  assert.equal(filteredDepth(0,.105,.1,.03),0);
  let v=0;for(let i=0;i<30;i++)v=filteredDepth(v,.17,.1,.033);assert.ok(v>1&&v<=1.5);
+});
+
+import {wrapAngle,canonicalRotation} from '../core/scene-objects.mjs';
+import {predictPosition} from '../core/motion.mjs';
+import {VisionScheduler} from '../core/vision-scheduler.mjs';
+test('unlimited rotation remains persistable and equivalent',()=>{
+ const a=wrapAngle(1001);assert.ok(Math.abs(a)<=Math.PI);assert.ok(Math.abs(Math.sin(a)-Math.sin(1001))<1e-10);
+ assert.ok(canonicalRotation([1e5,-1e5,0]).every(v=>Math.abs(v)<=Math.PI));
+});
+test('prediction is bounded, ignores stale frames and does not mutate source',()=>{
+ const p={x:1,y:2,z:3},v={x:100,y:0,z:0};assert.ok(Math.abs(predictPosition(p,v,100).x-1.36)<1e-9);assert.deepEqual(predictPosition(p,v,1000),p);assert.deepEqual(predictPosition(p,v,100,false),p);assert.equal(p.x,1);
+});
+test('video scheduler ignores stale asynchronous results after stopping',async()=>{
+ let cb,resolve,results=0;const video={readyState:2,currentTime:1,requestVideoFrameCallback(fn){cb=fn;return 1},cancelVideoFrameCallback(){}};
+ const scheduler=new VisionScheduler(video,{clock:()=>100,onResult:()=>results++,onError:()=>{}});
+ scheduler.start({kind:'worker',detect:()=>new Promise(r=>resolve=r)});cb(100,{mediaTime:1});await Promise.resolve();scheduler.stop();resolve({landmarks:[]});await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.equal(results,0);
 });

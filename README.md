@@ -47,3 +47,6 @@ Hologram defaults to an unobstructed viewport: the command toolbar and camera pr
 Hologram performance: single-pass projection geometry, no shadows, automatic lower render resolution under sustained low FPS, adaptive worker input resolution, time-based movement smoothing and latency-aware short hand-loss recovery. Real device performance is not guaranteed; diagnostics expose measured FPS and inference turnaround.
 
 Remote control defaults to planar movement to eliminate unintended depth jitter. Depth can be enabled in Commands; it uses a filtered palm-size proxy, not physical depth sensing. F or the center-target button restores the target to the middle without changing its material or shape. The projection retains the built-in opaque material and hidden hand cursors.
+
+## Engineering 3.0
+Video-clock scheduling separates vision from rendering. Production attempts a validated classic MediaPipe worker bundle (for the WASM loader), with a throttled, resized main-thread fallback. Hologram uses stable palm anchors, bounded short-horizon visual prediction, quaternion interpolation, sphere/frustum constraints and canonical saved rotations. Physics remains in Field to avoid invisible collision boundaries. Worker startup and real-device latency require runtime verification.

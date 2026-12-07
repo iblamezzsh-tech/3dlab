@@ -7,7 +7,7 @@ export function validBrush(strokes){return strokes===undefined||Array.isArray(st
 export function validProject(p){
   return !!p&&p.version===1&&typeof p.name==='string'&&p.name.length<=64&&Array.isArray(p.objects)&&p.objects.length>=1&&p.objects.length<=12&&
     (p.selected===undefined||Number.isInteger(p.selected)&&p.selected>=0&&p.selected<p.objects.length)&&p.objects.every(o=>
-      o&&Object.hasOwn(SHAPES,o.shape)&&vector(o.position,20)&&vector(o.rotation,100)&&range(o.scale,.25,3.5)&&
+      o&&Object.hasOwn(SHAPES,o.shape)&&vector(o.position,128)&&vector(o.rotation,100)&&range(o.scale,.25,3.5)&&
       typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)&&range(o.roughness,0,1)&&range(o.metalness,0,1)&&
       (o.wireframe===undefined||typeof o.wireframe==='boolean')&&(o.deformation===undefined||range(o.deformation,-1.5,1.5))&&validBrush(o.brushStrokes));
 }

@@ -23,7 +23,7 @@ export function createHologram(THREE){
       let r=records.get(o);
       if(!r){
         const surface=new THREE.Mesh(o.mesh.geometry,normal);
-        surface.castShadow=false;surface.receiveShadow=false;surface.frustumCulled=false;
+        surface.castShadow=false;surface.receiveShadow=false;surface.frustumCulled=true;
         r={surface,originalVisible:o.mesh.material.visible,edgeVisible:o.edge.visible};
         o.mesh.add(surface);records.set(o,r);
       }
