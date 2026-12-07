@@ -23,7 +23,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{},{timeout:45000});
   assert.equal(await page.locator('#renderError').isVisible(),false);
   assert.equal(await page.locator('#stage canvas').count(),1);
-  console.log('QA: holographic experience switch');await page.locator('#experienceHolo').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),true);assert.equal(await page.locator('#holoPanel').isVisible(),true);await page.locator('#experienceField').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),false);await page.locator('#focus').click();await page.locator('[data-shape="cube"]').click();
+  console.log('QA: holographic experience switch');await page.locator('#experienceHolo').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),true);assert.equal(await page.locator('#holoPanel').isVisible(),true);assert.equal(await page.locator('.experiment-panel').isVisible(),false);assert.equal(await page.locator('.dock').isVisible(),false);assert.equal(await page.locator('#gestureTools').isVisible(),false);const free=await page.locator('#stage').boundingBox();assert.ok(free.width>=1275&&free.height>=745,'hologram canvas should fill at least 93% of desktop height');await page.locator('#holoMenu').click();assert.equal(await page.locator('#gestureTools').isVisible(),true);await page.locator('#holoMenu').click();assert.equal(await page.locator('#gestureTools').isVisible(),false);await page.locator('#experienceField').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),false);await page.locator('#focus').click();await page.locator('[data-shape="cube"]').click();
   assert.match(await page.locator('#objectCount').textContent(),/^2 /);
   await page.locator('#experienceHolo').click();const prior=await page.locator('#holoSelection').textContent();await page.locator('#holoNext').click();assert.notEqual(await page.locator('#holoSelection').textContent(),prior);await page.locator('#experienceField').click();
   await page.locator('#undo').click();assert.match(await page.locator('#objectCount').textContent(),/^1 /);
@@ -81,7 +81,7 @@ try{
   await remote.route('**/core/vision.mjs',route=>route.fulfill({contentType:'text/javascript',body:"export async function createVision(){return {kind:'main',detect(){return window.__qaLandmarks||{landmarks:[]}},close(){}}}"}));
   await remote.goto(origin+'/studio.html?mode=hologram');
   await remote.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:20000});
-  assert.equal(await remote.locator('#experienceHolo').getAttribute('aria-pressed'),'true');
+  assert.equal(await remote.locator('#experienceHolo').getAttribute('aria-pressed'),'true');const space=await remote.locator('#stage').boundingBox();assert.ok(space.height>=745&&space.width>=1195);assert.equal(await remote.locator('#gestureTools').isVisible(),false);
   const hand=(kind,x,y=.62)=>{
     const lm=Array.from({length:21},()=>({x,y,z:0}));lm[0]={x,y:y+.26};lm[9]={x,y:y-.04};
     lm[4]={x:x-.05,y};lm[8]={x:x+(kind==='index'?-.045:.12),y};lm[12]={x:x+(kind==='middle'?-.045:.16),y};return lm;

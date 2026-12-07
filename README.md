@@ -41,3 +41,5 @@ The inspector reports actual inference turnaround, p95 frame time, vision backen
 
 ## Hologram mode
 Open `studio.html?mode=hologram` or switch between Field and Hologram in the header. Hologram controls the selected object from anywhere in the camera image: index pinch moves, middle pinch rotates, and two index pinches translate, scale and twist. Relative hand depth is enabled by default in this mode, but is estimated rather than measured. Cycle remote targets with the visible buttons or the touchless target toolbar. The cyan projection is a real-time WebGL visual effect, not a physical hologram or world-anchored AR. Both experiences share the same scene and preserve materials. Field retains precise surface-targeted sculpting and editing.
+
+Hologram defaults to an unobstructed viewport: the command toolbar and camera preview are hidden, the floor and grid are removed, and camera-space movement limits replace the smaller studio bounds. Commands (C) opens touchless tools, V toggles the optional hand/camera visualization, and Tools opens the precision panels. Field's view and mode are restored on exit.
