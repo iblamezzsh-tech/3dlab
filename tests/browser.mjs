@@ -12,14 +12,14 @@ const server=createServer(async(req,res)=>{try{
 }catch{res.statusCode=404;res.end('Not found')}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-let browser;
+let browser;const watchdog=setTimeout(()=>{console.error('Browser QA exceeded 180-second deadline');process.exit(1)},180000);
 try{
   browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
-  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
-  await page.goto(origin);await page.waitForFunction(()=>document.querySelector('#heroState').textContent.includes('LIVE 3D'));
+  page.setDefaultTimeout(12000);page.setDefaultNavigationTimeout(20000);page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  console.log('QA: homepage');await page.goto(origin);await page.waitForFunction(()=>document.querySelector('#heroState').textContent.includes('LIVE 3D'));
   assert.equal(await page.locator('canvas#heroGL').count(),1);
-  await page.goto(origin+'/studio.html');
+  console.log('QA: desktop studio');await page.goto(origin+'/studio.html');
   await page.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{},{timeout:45000});
   assert.equal(await page.locator('#renderError').isVisible(),false);
   assert.equal(await page.locator('#stage canvas').count(),1);
@@ -33,20 +33,20 @@ try{
   await page.locator('[data-preset="orbit"]').click();await page.locator('#restoreBackup').click();
   assert.equal(await page.locator('#projectName').inputValue(),'Browser QA');
   // Localized surface brush must generate a saved stroke and support undo.
-  await page.locator('#newScene').click();
+  console.log('QA: surface brush');await page.locator('#newScene').click();await page.locator('#frontView').click();await page.waitForTimeout(800);
   await page.locator('[data-mode="brush"]').click();
   const rect=await page.locator('#stage').boundingBox(),cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
   await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx,cy-65,{steps:8});await page.mouse.up();
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('3dlab.project.v6')).objects[0].brushStrokes.length>0);
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('3dlab.project.v6')).objects[0].brushStrokes?.length>0,{}, {timeout:8000});
   await page.locator('#undo').click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('3dlab.project.v6')).objects[0].brushStrokes?.length||0),0);
   await page.locator('#restoreBackup').click();assert.equal(await page.locator('#projectName').inputValue(),'Browser QA');
   await page.locator('[data-transform="px"]').fill('');await page.locator('[data-transform="px"]').press('Tab');
   assert.match(await page.locator('#toast').textContent(),/valid number/);
-  await page.locator('#physics').click();await page.waitForFunction(()=>document.querySelector('#physics').textContent==='Gravity on',{}, {timeout:45000});
+  console.log('QA: rigid-body physics');await page.locator('#physics').click();await page.waitForFunction(()=>document.querySelector('#physics').textContent==='Gravity on',{}, {timeout:45000});
   await page.waitForTimeout(350);await page.locator('#physics').click();
   assert.equal(await page.locator('#physics').textContent(),'Gravity off');
   // A denied camera permission must leave the editor usable.
-  await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('Test permission denied','NotAllowedError'))});
+  console.log('QA: denied and cancelled camera');await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('Test permission denied','NotAllowedError'))});
   await page.locator('#cameraButton').click();await page.waitForFunction(()=>document.querySelector('#cameraError').textContent.includes('Test permission denied'));
   assert.equal(await page.locator('#cameraButton').isEnabled(),true);
   // Resolve a late permission request after cancellation; the late stream must be stopped.
@@ -58,19 +58,19 @@ try{
   assert.equal(await page.locator('#projectName').inputValue(),'Browser QA');
   assert.deepEqual(errors,[]);
   // Mobile viewport must have an initialized scene and accessible primary controls.
-  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await mobile.goto(origin+'/studio.html');
+  console.log('QA: mobile');const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});mobile.setDefaultTimeout(12000);await mobile.goto(origin+'/studio.html');
   await mobile.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:45000});assert.equal(await mobile.locator('#stage canvas').count(),1);
   assert.equal(await mobile.locator('#quickCamera').isVisible(),true);
-  const camera=await browser.newPage({viewport:{width:1100,height:760}});const visionErrors=[];camera.on('pageerror',e=>visionErrors.push(e.message));
+  await page.close();await mobile.close();console.log('QA: synthetic camera inference');const camera=await browser.newPage({viewport:{width:1100,height:760}});const visionErrors=[];camera.setDefaultTimeout(12000);camera.on('pageerror',e=>visionErrors.push(e.message));
   await camera.goto(origin+'/studio.html');await camera.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{}, {timeout:45000});
   await camera.locator('#cameraButton').click();
-  await camera.waitForFunction(()=>document.querySelector('#status').textContent==='Vision online'||document.querySelector('#cameraError').textContent.length>0,{}, {timeout:90000});
+  await camera.waitForFunction(()=>document.querySelector('#status').textContent==='Vision online'||document.querySelector('#cameraError').textContent.length>0,{}, {timeout:60000});
   assert.equal(await camera.locator('#status').textContent(),'Vision online',await camera.locator('#cameraError').textContent());
-  await camera.waitForFunction(()=>Number(document.querySelector('#trackFps').textContent)>0,{}, {timeout:60000});
+  await camera.waitForFunction(()=>Number(document.querySelector('#trackFps').textContent)>0,{}, {timeout:20000});
   console.log('PASS simulated camera: '+await camera.locator('#visionHint').textContent());
   await camera.locator('#focus').click();await camera.locator('#calibrate').click();
   assert.match(await camera.locator('#calibrationStatus').textContent(),/thumb and index finger apart/);
   await camera.locator('#calibrate').click();await camera.locator('#cameraButton').click();
   assert.equal(await camera.locator('#cameraButton').textContent().then(x=>x.trim()),'Enable camera');assert.deepEqual(visionErrors,[]);
   console.log('PASS browser: homepage, WebGL studio, create/delete/duplicate, undo/redo, backups, numeric validation, Rapier, camera denial/cancellation, persistence and mobile.');
-}finally{await browser?.close();await new Promise(r=>server.close(r))}
+}finally{clearTimeout(watchdog);await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}

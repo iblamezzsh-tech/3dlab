@@ -26,6 +26,6 @@ export async function createVision(signal,{allowWorker=true}={}){
   if(allowWorker&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
     let worker;try{worker=new WorkerVision(new Worker(new URL('./vision-worker.js',import.meta.url)),signal);await worker.request('init',{root:VISION_ROOT,model:MODEL_URL},[],20000);return worker}catch(error){worker?.close();if(signal.aborted)throw abortError();console.warn('Worker vision unavailable; using compatibility mode',error)}
   }
-  const detector=await createDetector(signal);let closed=false;
+  const local=new AbortController(),cancel=()=>local.abort();signal.addEventListener('abort',cancel,{once:true});let timer;let detector;try{detector=await Promise.race([createDetector(local.signal),new Promise((_,reject)=>{timer=setTimeout(()=>{local.abort();reject(new Error('Hand model setup timed out. Check your connection and retry.'))},25000)})])}finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}if(signal.aborted){detector.close();throw abortError()}let closed=false;
   return {kind:'main',detect(video,time){if(closed||signal.aborted)throw abortError();return detector.detectForVideo(video,time)},close(){if(!closed){closed=true;detector.close()}}};
 }

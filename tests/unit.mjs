@@ -92,3 +92,12 @@ test('pinch calibration requires distinct poses and yields ordered thresholds',(
   const v=derivePinchThresholds(Array(12).fill(.8),Array(12).fill(.1));assert.ok(v.close>=.12&&v.release>v.close);
   assert.equal(derivePinchThresholds(Array(12).fill(.3),Array(12).fill(.28)),null);assert.equal(derivePinchThresholds([.8],[.1]),null);
 });
+
+import {fitFeed,mapHand,pinchScale,angleDelta,perspectiveHeight} from '../core/spatial.mjs';
+test('camera mapping preserves video aspect and centers content',()=>{
+  const f=fitFeed(1600,900,640,480);assert.equal(f.w/f.h,4/3);assert.deepEqual(mapHand(.5,.5,f),{x:.5,y:.5});assert.equal(mapHand(0,.5,f).x,.125);
+  const portrait=fitFeed(390,800,640,480);assert.ok(portrait.y>0);assert.equal(mapHand(.5,.5,portrait).y,.5);
+});
+test('rotation follows shortest path and scale stays bounded',()=>{
+  assert.ok(Math.abs(angleDelta(-Math.PI+.01,Math.PI-.01)-.02)<1e-8);assert.equal(pinchScale(1,100,.1),3.5);assert.equal(pinchScale(1,0,.1),.25);assert.ok(perspectiveHeight(42,5)>0);
+});

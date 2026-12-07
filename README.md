@@ -35,3 +35,6 @@ Index/thumb pinch moves a targeted form; middle/thumb pinch rotates in automatic
 ## Limitations
 
 Camera frames are processed in the browser. Webcam accuracy varies by hardware, orientation and light. The worker may fall back to main-thread inference. Camera compositing is not world-anchored AR, and relative depth remains estimated. Rapier uses convex approximations for concave geometry; compatibility physics uses spheres. Mesh editing offers global parametric bending and a localized pull/push brush, not dynamic remeshing or full topology editing. Browser tests simulate camera permission/cancellation; physical webcam and real-device performance tests remain necessary.
+
+## Device diagnostics
+The inspector reports actual inference turnaround, p95 frame time, vision backend and physics backend. Measurements depend on device and browser. The build attempts to vendor the versioned hand model; if unavailable it uses the upstream URL. Browser tests enforce bounded deadlines and include a synthetic webcam path.
