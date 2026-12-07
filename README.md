@@ -38,3 +38,6 @@ Camera frames are processed in the browser. Webcam accuracy varies by hardware, 
 
 ## Device diagnostics
 The inspector reports actual inference turnaround, p95 frame time, vision backend and physics backend. Measurements depend on device and browser. The build attempts to vendor the versioned hand model; if unavailable it uses the upstream URL. Browser tests enforce bounded deadlines and include a synthetic webcam path.
+
+## Hologram mode
+Open `studio.html?mode=hologram` or switch between Field and Hologram in the header. Hologram controls the selected object from anywhere in the camera image: index pinch moves, middle pinch rotates, and two index pinches translate, scale and twist. Relative hand depth is enabled by default in this mode, but is estimated rather than measured. Cycle remote targets with the visible buttons or the touchless target toolbar. The cyan projection is a real-time WebGL visual effect, not a physical hologram or world-anchored AR. Both experiences share the same scene and preserve materials. Field retains precise surface-targeted sculpting and editing.

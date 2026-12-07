@@ -101,3 +101,14 @@ test('camera mapping preserves video aspect and centers content',()=>{
 test('rotation follows shortest path and scale stays bounded',()=>{
   assert.ok(Math.abs(angleDelta(-Math.PI+.01,Math.PI-.01)-.02)<1e-8);assert.equal(pinchScale(1,100,.1),3.5);assert.equal(pinchScale(1,0,.1),.25);assert.ok(perspectiveHeight(42,5)>0);
 });
+
+import {resolveGestureTarget,cycleTarget} from '../core/hologram.mjs';
+test('hologram remote target does not require a raycast or overlap',()=>{
+ const a={id:1},b={id:2};
+ assert.equal(resolveGestureTarget({remote:true,selected:a,hit:null}),a);
+ assert.equal(resolveGestureTarget({remote:true,selected:a,hit:b,two:true,center:b}),a);
+ assert.equal(resolveGestureTarget({remote:false,selected:a,hit:null}),null);
+ assert.equal(resolveGestureTarget({remote:false,selected:a,hit:b}),b);
+ assert.equal(resolveGestureTarget({remote:false,selected:a,two:true,center:null,first:b}),b);
+ assert.equal(cycleTarget([a,b],a,1),b);assert.equal(cycleTarget([a,b],a,-1),b);assert.equal(cycleTarget([],a),null);
+});

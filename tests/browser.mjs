@@ -23,8 +23,9 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#cameraButton').disabled,{},{timeout:45000});
   assert.equal(await page.locator('#renderError').isVisible(),false);
   assert.equal(await page.locator('#stage canvas').count(),1);
-  await page.locator('#focus').click();await page.locator('[data-shape="cube"]').click();
+  console.log('QA: holographic experience switch');await page.locator('#experienceHolo').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),true);assert.equal(await page.locator('#holoPanel').isVisible(),true);await page.locator('#experienceField').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('holographic')),false);await page.locator('#focus').click();await page.locator('[data-shape="cube"]').click();
   assert.match(await page.locator('#objectCount').textContent(),/^2 /);
+  await page.locator('#experienceHolo').click();const prior=await page.locator('#holoSelection').textContent();await page.locator('#holoNext').click();assert.notEqual(await page.locator('#holoSelection').textContent(),prior);await page.locator('#experienceField').click();
   await page.locator('#undo').click();assert.match(await page.locator('#objectCount').textContent(),/^1 /);
   await page.locator('#redo').click();assert.match(await page.locator('#objectCount').textContent(),/^2 /);
   await page.locator('#wire').check();await page.locator('#duplicate').click();assert.equal(await page.locator('#wire').isChecked(),true);assert.match(await page.locator('#objectCount').textContent(),/^3 /);
