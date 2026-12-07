@@ -1,27 +1,23 @@
-# 3D LAB
+# 3D LAB / Gesture Engine V3
 
-A browser-based spatial interaction experiment using Three.js and MediaPipe Hand Landmarker. No backend or account required.
+A browser-based spatial interaction studio built with Three.js and MediaPipe Hand Landmarker.
 
-## Run locally
+## Run
 
-```sh
-python -m http.server 8000
-```
+Serve the repository over localhost (`python -m http.server 8000`) or HTTPS. Requires WebGL 2 and internet access for pinned CDN libraries and the hand model.
 
-Open http://localhost:8000 in a WebGL 2 capable browser. On a deployed site, HTTPS is required for webcam access. Internet access is required to load the pinned CDN libraries, WASM and hand model.
+## Gesture controls
 
-## Controls
+Enable camera and allow access. Aim the mirrored cursor at an object. In Gesture auto mode:
 
-- Choose one of six geometries.
-- Enable camera, grant permission, and show your hand in good light.
-- Pinch thumb and index finger to engage; release to stop.
-- Move mode: translate in X/Y. Rotate mode: rotate about X/Y. Scale mode: move the pinched hand vertically.
-- Pinch with both hands and spread or bring them together to scale in any mode.
-- Mouse/touch drag uses the selected mode; mouse wheel scales. Keys 1/2/3 switch modes, R resets.
-- Adjust color, wireframe, grid, and sensitivity in the sidebar.
+- Thumb + index pinch: grab and translate the targeted object; release to stop.
+- Thumb + middle pinch: rotate the targeted object.
+- Two index pinches: spread to scale and twist to rotate around Z.
+- Gravity on: release a moving object to throw it; ground bounce and approximate spherical collisions apply.
+- Manual modes and mouse/touch drag remain available. Keyboard 1/2/3 selects manual modes; R resets.
 
-Camera frames are processed locally. Disable camera to stop its tracks. The app does not upload or store frames. GPU hand tracking falls back to CPU if initialization fails.
+Add up to 12 objects using the library, select via the hierarchy or viewport, duplicate/delete, change materials, orbit the camera, fit the scene, or enable Focus view.
 
-## Validation
+## Limitations
 
-Physical webcam tracking must be tested on a real device. Gesture recognition uses distance heuristics rather than a trained gesture classifier. Single-object manipulation is the initial scope; true 3D depth translation is not yet supported.
+Camera frames are processed locally. Gesture recognition is heuristic; webcam accuracy and latency vary by device and lighting. Collisions use approximate bounding spheres, not exact rigid-body shapes. Gesture menus and full depth tracking are not implemented. Physical webcam testing is required.
